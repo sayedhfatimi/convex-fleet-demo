@@ -11,6 +11,7 @@
 import type * as activity from "../activity.js";
 import type * as adopt from "../adopt.js";
 import type * as auth from "../auth.js";
+import type * as bootLine from "../bootLine.js";
 import type * as bootScript from "../bootScript.js";
 import type * as catalog from "../catalog.js";
 import type * as catalogView from "../catalogView.js";
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   activity: typeof activity;
   adopt: typeof adopt;
   auth: typeof auth;
+  bootLine: typeof bootLine;
   bootScript: typeof bootScript;
   catalog: typeof catalog;
   catalogView: typeof catalogView;

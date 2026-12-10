@@ -54,7 +54,7 @@ export const catalogFleet = new Fleet(components.fleet, {
 
 /**
  * The only purposes the catalog sync asks for (read on the component at
- * 3a51c0a: `catalog` for locations, types, prices and base images,
+ * bedead9: `catalog` for locations, types, prices and base images,
  * `quota` for limits).
  */
 export const CATALOG_PURPOSES: ReadonlySet<CredentialPurpose> = new Set([

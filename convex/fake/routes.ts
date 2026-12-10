@@ -1,7 +1,7 @@
 /**
  * The simulated Hetzner's HTTP surface, under
  * `/fake/<FAKE_PROVIDER_KEY>/<account>/v1/...`: exactly the requests the
- * component's Hetzner adapter makes (read on the core at 3a51c0a). A wrong
+ * component's Hetzner adapter makes (read on the core at 3a51c0a, rechecked at bedead9). A wrong
  * key, an unknown account or an unknown path answers 404.
  */
 import { v } from "convex/values";
