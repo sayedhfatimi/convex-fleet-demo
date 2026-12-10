@@ -1,0 +1,653 @@
+:root {
+  color-scheme: light;
+  /* Valeon's palette, from @valeon-org/ui src/styles/globals.css (:root, and
+   * .dark below as [data-theme="dark"], set by public/theme-init.js and the
+   * theme toggle). --accent is Valeon's --primary: forest on light, gold on
+   * dark. */
+  --bg: hsl(145 30% 96%);
+  --fg: hsl(145 54% 9%);
+  --muted: hsl(145 15% 40%);
+  --line: hsl(145 20% 85%);
+  --card: hsl(0 0% 100%);
+  --code-bg: hsl(145 20% 92%);
+  --accent: hsl(145 54% 9%);
+  --pass: #1d7a3a;
+  --fail: #b42318;
+  --warn: #8a5a00;
+  font-family:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: hsl(145 12% 10%);
+  --fg: hsl(47 18% 87%);
+  --muted: hsl(145 8% 64%);
+  --line: hsl(145 8% 20%);
+  --card: hsl(145 10% 13%);
+  --code-bg: hsl(145 10% 14%);
+  --accent: hsl(45 62% 60%);
+  --pass: #6fd08c;
+  --fail: #ff8a80;
+  --warn: #e7c26b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+#root {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+code,
+pre {
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.875em;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 2rem;
+}
+
+/* Light and dark renders of a logo: the page's theme shows one. */
+.on-dark,
+:root[data-theme="dark"] .on-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .on-dark {
+  display: inline;
+}
+
+/* The lockup is the page's h1; its alt text is the heading. */
+header.site h1 img {
+  vertical-align: top;
+  height: 72px;
+  width: auto;
+  /* On a phone the lockup shrinks to the column, keeping its shape. */
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
+
+footer.site .endorsement {
+  display: inline-block;
+  margin-top: 0.75rem;
+}
+
+footer.site .endorsement img {
+  vertical-align: top;
+  height: 38.4px;
+  width: auto;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.3rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+header.site .lede {
+  font-size: 1.15rem;
+  max-width: 48rem;
+}
+
+header.site nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+/* A section: the panel beside the code; the code goes under it below
+ * 1100 px. */
+.demo {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 1.5rem;
+  padding: 2rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.demo:first-child {
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 1099px) {
+  .demo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.intro p {
+  margin: 0 0 1rem;
+  max-width: 48rem;
+}
+
+h4 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.code-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+figure.code {
+  margin: 0;
+}
+
+figure.code figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+}
+
+figure.code pre {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  max-height: 32rem;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  line-height: 1.45;
+  font-size: 0.8em;
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+button.secondary,
+button.pick {
+  padding: 0.2rem 0.65rem;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+button.pick {
+  border-color: var(--line);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+button.pick[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+select,
+input {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.25rem 0.4rem;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.form,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+}
+
+.form {
+  margin-bottom: 0.5rem;
+}
+
+.form label {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.rows {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  padding: 0.45rem 0;
+}
+
+.rows li + li {
+  border-top: 1px dashed var(--line);
+}
+
+.rows li:has(> div) {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.rows li.closed {
+  opacity: 0.7;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.8em;
+}
+
+.tag-warn {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.facts dd .tag:first-child {
+  margin-left: 0;
+}
+
+.patterns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.pattern {
+  padding: 0 0.35rem;
+  background: var(--code-bg);
+  border-radius: 4px;
+}
+
+.token {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.refusal p {
+  margin: 0.4rem 0;
+}
+
+.refused {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.code-tag {
+  padding: 0 0.35rem;
+  border: 1px solid var(--warn);
+  border-radius: 4px;
+  font-weight: 400;
+  font-size: 0.8em;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table.audit {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+table.audit th,
+table.audit td {
+  padding: 0.3rem 0.5rem 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+table.audit th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+table.audit time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.limits {
+  padding: 2rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.limits ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  max-width: 52rem;
+}
+
+footer.site {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* System, Light or Dark, top right of the header. */
+header.site {
+  position: relative;
+}
+
+.theme-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme-toggle legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.theme-toggle button {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 0.85rem;
+}
+
+.theme-toggle button + button {
+  border-left: 0;
+}
+
+.theme-toggle button:first-of-type {
+  border-radius: 6px 0 0 6px;
+}
+
+.theme-toggle button:last-of-type {
+  border-radius: 0 6px 6px 0;
+}
+
+.theme-toggle button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+@media (max-width: 599px) {
+  .theme-toggle {
+    position: static;
+    margin-bottom: 1rem;
+  }
+}
+
+/* --- convex-fleet demo: one visitor, one panel per section. --- */
+
+.panel {
+  min-width: 0;
+  padding: 0.75rem 1rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.panel > p {
+  margin: 0 0 0.6rem;
+}
+
+.panel .actions + .refusal,
+.panel .form + .actions,
+.panel .refusal + .actions {
+  margin-top: 0.25rem;
+}
+
+.panel .actions + .actions {
+  margin-top: 0.5rem;
+}
+
+h3.sub {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* A set of pick buttons under a small label. */
+fieldset.choice,
+fieldset.switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.4rem;
+  margin: 0 0.75rem 0.5rem 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+fieldset.choice legend,
+fieldset.switches legend {
+  float: left;
+  margin-right: 0.4rem;
+  padding: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+fieldset.switches {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+fieldset.switches legend {
+  float: none;
+  margin-bottom: 0.2rem;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.switch input {
+  accent-color: var(--accent);
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.rows.objects li {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.object-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+}
+
+.object-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.objects .facts {
+  margin: 0.1rem 0 0.2rem;
+}
+
+.attempts {
+  margin: 0.2rem 0 0.3rem;
+  padding-left: 1.25rem;
+}
+
+.rows .attempts li {
+  display: list-item;
+  padding: 0.1rem 0;
+}
+
+.rows .attempts li + li {
+  border-top: 0;
+}
+
+.status,
+.event {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.status-created,
+.status-booted,
+.event-booted,
+.event-deleted {
+  color: var(--pass);
+}
+
+.status-requested,
+.status-creating,
+.status-unknown,
+.status-deleting,
+.event-status,
+.event-reported,
+.event-sweepReported {
+  color: var(--warn);
+}
+
+.status-failed,
+.event-bootMissed,
+.event-attachFailed,
+.event-deleteRefused,
+.event-deleteStuck {
+  color: var(--fail);
+}
+
+.status-deleted,
+.event-sweepDeleted {
+  color: var(--muted);
+}
+
+.stock-yes {
+  color: var(--pass);
+}
+
+.stock-no {
+  color: var(--fail);
+}
+
+.failure,
+td.detail {
+  overflow-wrap: anywhere;
+}
+
+.failure {
+  color: var(--fail);
+}
+
+.catalog-table {
+  max-height: 32rem;
+  overflow-y: auto;
+}
+
+.catalog-table table.audit th {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+}

@@ -40,6 +40,7 @@ export const fleet = new Fleet(components.fleet, {
       endpoint: `${FAKE}/${SIM_B}/v1`,
     },
   ],
+  // #region region
   regions: [
     {
       name: REGION,
@@ -50,6 +51,7 @@ export const fleet = new Fleet(components.fleet, {
       ],
     },
   ],
+  // #endregion
   firewalls: [
     {
       name: "web",
