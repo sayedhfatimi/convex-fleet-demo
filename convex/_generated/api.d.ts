@@ -8,13 +8,29 @@
  * @module
  */
 
+import type * as auth from "../auth.js";
+import type * as constants from "../constants.js";
+import type * as errors from "../errors.js";
+import type * as fleet from "../fleet.js";
+import type * as guard from "../guard.js";
+import type * as limits from "../limits.js";
+import type * as users from "../users.js";
+
 import type {
   ApiFromModules,
   FilterApi,
   FunctionReference,
 } from "convex/server";
 
-declare const fullApi: ApiFromModules<{}>;
+declare const fullApi: ApiFromModules<{
+  auth: typeof auth;
+  constants: typeof constants;
+  errors: typeof errors;
+  fleet: typeof fleet;
+  guard: typeof guard;
+  limits: typeof limits;
+  users: typeof users;
+}>;
 
 /**
  * A utility for referencing Convex functions in your app's public API.
