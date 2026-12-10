@@ -18,21 +18,27 @@ async function personByTag(
   tag: string | undefined,
 ): Promise<Doc<"users"> | null> {
   if (tag === undefined) return null;
-  return await ctx.db
+  const people = await ctx.db
     .query("users")
     .withIndex("by_tag", (q) => q.eq("tag", tag))
-    .first();
+    .take(2);
+  // Tags are unique from sign-up on; were two to share one, nobody gets it.
+  return people.length === 1 ? (people[0] ?? null) : null;
 }
 
-/** The person a row belongs to: its tenant, if that is a live person. */
+/**
+ * The person a row belongs to (its tenant, if that is a live person), and
+ * the id they hold it by: a region create's first attempt.
+ */
 async function personOfRow(
   ctx: QueryCtx,
   id: string,
-): Promise<Id<"users"> | null> {
+): Promise<{ person: Id<"users">; resource: string } | null> {
   const info = await fleet.get(ctx, id);
   const person = info?.tenant ? ctx.db.normalizeId("users", info.tenant) : null;
-  if (person === null) return null;
-  return (await ctx.db.get("users", person)) === null ? null : person;
+  if (info === null || person === null) return null;
+  if ((await ctx.db.get("users", person)) === null) return null;
+  return { person, resource: info.attemptOf ?? info.id };
 }
 
 /**
@@ -89,19 +95,21 @@ export const record = internalMutation({
     let person: Id<"users"> | null = null;
     let resource: string | undefined;
     if (event.type === "sweepDeleted" || event.type === "sweepReported") {
+      const row =
+        event.id === undefined ? null : await personOfRow(ctx, event.id);
       person =
-        (event.id === undefined ? null : await personOfRow(ctx, event.id)) ??
+        row?.person ??
         (await personOfResource(
           ctx,
           event.account,
           event.kind,
           event.providerId,
         ));
-      resource = event.id;
+      resource = row?.resource;
     } else {
-      person = await personOfRow(ctx, event.id);
-      resource =
-        "attemptOf" in event ? (event.attemptOf ?? event.id) : event.id;
+      const row = await personOfRow(ctx, event.id);
+      person = row?.person ?? null;
+      resource = row?.resource;
     }
     if (person === null) return null;
     const detail = describe(event);

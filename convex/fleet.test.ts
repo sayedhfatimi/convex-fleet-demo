@@ -6,7 +6,7 @@ import {
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { catalogFleet } from "./catalog";
-import { REGION } from "./constants";
+import { REGION, TYPE } from "./constants";
 import { fleet } from "./fleet";
 import { tagOf } from "./guard";
 import { type Demo, drain, settle, setup, signUp } from "./test.setup";
@@ -215,5 +215,62 @@ describe("the simulated fleet", () => {
     await expect(t.query(api.activity.mine, {})).rejects.toMatchObject({
       data: { code: "UNAUTHENTICATED" },
     });
+  });
+
+  test("an event about a later attempt is recorded under the chain's first id", async () => {
+    vi.useFakeTimers();
+    const { t, fake } = setup();
+    const { id: person, as } = await signUp(t);
+    fake.setStock("fsn1", TYPE, false);
+    const first = await createFor(t, person);
+    await settle(t);
+    const latest = await t.run((ctx) => fleet.get(ctx, first));
+    expect(latest?.attemptOf).toBe(first);
+    await t.mutation(internal.events.record, {
+      event: { type: "deleteStuck", id: latest?.id as string, reason: "busy" },
+    });
+    const activity = await as.query(api.activity.mine, {});
+    expect(activity[0]).toMatchObject({ type: "deleteStuck", resource: first });
+  });
+
+  test("were two people to share a tag, a sweep event for it goes to nobody", async () => {
+    const { t } = setup();
+    const a = await signUp(t);
+    // Another person already holding the tag the next id would get can't be
+    // staged with a chosen id; a duplicate tag on an existing row stands in.
+    await t.run(async (ctx) => {
+      const b = await ctx.db.insert("users", { createdAt: 0, serial: 0 });
+      await ctx.db.patch(b, { tag: tagOf(a.id) });
+    });
+    const people = await t.run((ctx) =>
+      ctx.db
+        .query("users")
+        .withIndex("by_tag", (q) => q.eq("tag", tagOf(a.id)))
+        .collect(),
+    );
+    expect(people).toHaveLength(2);
+    // Two people on one tag: sweep events for that tag go to nobody.
+    await t.run((ctx) =>
+      ctx.db.insert("fakeResources", {
+        account: "sim-a",
+        kind: "server",
+        providerId: 90,
+        name: `${tagOf(a.id)}-x`,
+        labels: {},
+        state: "deleted",
+        createdAt: 0,
+        visitorTag: tagOf(a.id),
+      }),
+    );
+    await t.mutation(internal.events.record, {
+      event: {
+        type: "sweepDeleted",
+        account: "sim-a",
+        kind: "server",
+        providerId: "90",
+        runId: "run",
+      },
+    });
+    expect(await a.as.query(api.activity.mine, {})).toEqual([]);
   });
 });

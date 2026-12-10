@@ -34,22 +34,21 @@ export const mine = query({
       .query("fakeResources")
       .withIndex("by_visitor", (q) => q.eq("visitorTag", tagOf(person)))
       .order("desc")
+      .filter((q) => q.neq(q.field("state"), "deleted"))
       .take(60);
-    return rows
-      .filter((r) => r.state !== "deleted")
-      .map((r) => ({
-        account: r.account,
-        kind: r.kind,
-        providerId: r.providerId,
-        name: r.name,
-        labels: r.labels,
-        location: r.location,
-        status: r.kind === "server" ? statusOf(r, now) : r.state,
-        ip: r.ip,
-        assignee: r.assignee,
-        planted: r.planted,
-        createdAt: r.createdAt,
-      }));
+    return rows.map((r) => ({
+      account: r.account,
+      kind: r.kind,
+      providerId: r.providerId,
+      name: r.name,
+      labels: r.labels,
+      location: r.location,
+      status: r.kind === "server" ? statusOf(r, now) : r.state,
+      ip: r.ip,
+      assignee: r.assignee,
+      planted: r.planted,
+      createdAt: r.createdAt,
+    }));
   },
 });
 // #endregion
