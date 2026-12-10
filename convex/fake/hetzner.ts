@@ -111,17 +111,21 @@ export function visitorTagOf(name: string): string | undefined {
   return /^([a-z0-9]{6})-/.exec(name)?.[1];
 }
 
-/** One page of `items`, with Hetzner's `meta.pagination`. */
-export function page(
+/**
+ * One page of `items`, with Hetzner's `meta.pagination`; `render` maps
+ * only the page's own items.
+ */
+export function page<T>(
   key: string,
-  items: unknown[],
+  items: T[],
   query: Record<string, string>,
+  render: (item: T) => unknown = (item) => item,
 ): Reply {
   const per = Math.min(Math.max(Number(query.per_page) || 25, 1), 50);
   const n = Math.max(Number(query.page) || 1, 1);
   const last = Math.max(Math.ceil(items.length / per), 1);
   return ok({
-    [key]: items.slice((n - 1) * per, n * per),
+    [key]: items.slice((n - 1) * per, n * per).map(render),
     meta: {
       pagination: {
         page: n,
