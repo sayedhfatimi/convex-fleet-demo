@@ -32,7 +32,16 @@ export const create = internalMutation({
       createdAt: Date.now(),
       serial: 0,
     });
-    await ctx.db.patch("users", id, { tag: tagOf(id) });
+    // A person's tag must be theirs alone: the simulated Hetzner tells
+    // people's resources apart by it. On the rare clash, the sign-up rolls
+    // back and the next try gets a new id, and so a new tag.
+    const tag = tagOf(id);
+    const clash = await ctx.db
+      .query("users")
+      .withIndex("by_tag", (q) => q.eq("tag", tag))
+      .first();
+    if (clash !== null) refuse("BUSY", BUSY);
+    await ctx.db.patch("users", id, { tag });
     return id;
   },
 });
