@@ -1,9 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { refuse } from "./errors";
-import { byProviderKey, FAKE_KIND } from "./fake/hetzner";
-import { fleet } from "./fleet";
-import { signedIn, tagOf, throttle } from "./guard";
+import { signedIn, throttle } from "./guard";
 import { sweepAndRecord } from "./jobs";
 import { rateLimiter } from "./limits";
 
@@ -28,14 +26,12 @@ export const now = mutation({
 });
 // #endregion
 
-/** How many recent sweeps the findings list reads. */
-const SWEEPS_READ = 3;
-
 // #region findings
 /**
- * What the latest sweeps did with the caller's own simulated resources:
- * each finding whose provider id the simulated Hetzner maps to the
- * caller's tag (deleted ones too), newest decision first.
+ * What the sweeps decided about the caller's own simulated resources,
+ * newest first: from the caller's own sweep events (`onEvent` traces each
+ * to its visitor), so the cost follows the caller's resources, not
+ * everyone's.
  */
 export const findings = query({
   args: {},
@@ -52,52 +48,42 @@ export const findings = query({
   ),
   handler: async (ctx) => {
     const person = await signedIn(ctx);
-    const tag = tagOf(person);
-    const sweeps = await ctx.db
-      .query("sweeps")
-      .withIndex("by_at")
-      .order("desc")
-      .take(SWEEPS_READ);
-    const out = new Map<
-      string,
-      {
-        providerId: string;
-        account: string;
-        kind: string;
-        name: string;
-        action: string;
-        reason: string;
-        at: number;
-      }
-    >();
-    for (const sweep of sweeps) {
-      for (const runId of sweep.runIds) {
-        const report = await fleet.sweepReport(ctx, runId);
-        const kind = report === null ? undefined : FAKE_KIND[report.kind];
-        if (report === null || kind === undefined) continue;
-        for (const f of report.findings) {
-          const key = `${report.account}/${report.kind}/${f.providerId}`;
-          if (out.has(key)) continue; // a newer sweep's decision stands
-          const row = await byProviderKey(
-            ctx,
-            report.account,
-            kind,
-            f.providerId,
-          );
-          if (row?.visitorTag !== tag) continue;
-          out.set(key, {
-            providerId: f.providerId,
-            account: report.account,
-            kind: report.kind,
-            name: row.name,
-            action: f.action,
-            reason: f.reason,
-            at: f.at,
-          });
-        }
-      }
+    const rows = [];
+    for (const type of ["sweepDeleted", "sweepReported"] as const) {
+      rows.push(
+        ...(await ctx.db
+          .query("activity")
+          .withIndex("by_person_type", (q) =>
+            q.eq("person", person).eq("type", type),
+          )
+          .order("desc")
+          .take(30)),
+      );
     }
-    return [...out.values()].sort((a, b) => b.at - a.at).slice(0, 30);
+    const out = new Map<string, Record<string, string | number>>();
+    for (const r of rows.sort((a, b) => b.at - a.at)) {
+      if (r.sweep === undefined) continue;
+      const key = `${r.sweep.account}/${r.sweep.kind}/${r.sweep.providerId}`;
+      if (out.has(key)) continue; // the newest decision stands
+      out.set(key, {
+        providerId: r.sweep.providerId,
+        account: r.sweep.account,
+        kind: r.sweep.kind,
+        name: r.sweep.name,
+        action: r.type === "sweepDeleted" ? "deleted" : "reported",
+        reason: r.sweep.reason ?? (r.type === "sweepDeleted" ? "orphan" : ""),
+        at: r.at,
+      });
+    }
+    return [...out.values()].slice(0, 30) as {
+      providerId: string;
+      account: string;
+      kind: string;
+      name: string;
+      action: string;
+      reason: string;
+      at: number;
+    }[];
   },
 });
 // #endregion

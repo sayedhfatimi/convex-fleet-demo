@@ -1,7 +1,11 @@
 import { type FleetEvent, onEventArgs } from "@sayedhfatimi/convex-fleet";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { byProviderKey, FAKE_KIND } from "./fake/hetzner";
 import { fleet } from "./fleet";
 
@@ -42,11 +46,12 @@ async function personOfResource(
   account: string,
   kind: string,
   providerId: string,
-): Promise<Id<"users"> | null> {
+): Promise<{ person: Id<"users">; name: string } | null> {
   const fakeKind = FAKE_KIND[kind];
   if (fakeKind === undefined) return null;
   const row = await byProviderKey(ctx, account, fakeKind, providerId);
-  return (await personByTag(ctx, row?.visitorTag))?._id ?? null;
+  const person = (await personByTag(ctx, row?.visitorTag))?._id;
+  return row && person ? { person, name: row.name } : null;
 }
 
 function describe(event: FleetEvent): string | undefined {
@@ -66,6 +71,57 @@ function describe(event: FleetEvent): string | undefined {
   }
 }
 
+type SweepEvent = Extract<
+  FleetEvent,
+  { type: "sweepDeleted" } | { type: "sweepReported" }
+>;
+
+/**
+ * A sweep's decision, as one activity row per resource: the sweep reports
+ * a resource it keeps on every run, so a repeat updates the row it already
+ * has instead of adding another.
+ */
+async function recordSweep(ctx: MutationCtx, event: SweepEvent) {
+  const row = event.id === undefined ? null : await personOfRow(ctx, event.id);
+  const fake = await personOfResource(
+    ctx,
+    event.account,
+    event.kind,
+    event.providerId,
+  );
+  const person = row?.person ?? fake?.person;
+  if (person === undefined) return;
+  const reason = event.type === "sweepReported" ? event.reason : undefined;
+  const fields = {
+    person,
+    type: event.type,
+    ...(row === null ? {} : { resource: row.resource }),
+    detail: describe(event),
+    sweep: {
+      account: event.account,
+      kind: event.kind,
+      providerId: event.providerId,
+      name: fake?.name ?? "",
+      ...(reason === undefined ? {} : { reason }),
+    },
+    at: Date.now(),
+  };
+  if (event.type === "sweepReported") {
+    const earlier = await ctx.db
+      .query("activity")
+      .withIndex("by_person_provider", (q) =>
+        q.eq("person", person).eq("sweep.providerId", event.providerId),
+      )
+      .filter((q) => q.eq(q.field("type"), "sweepReported"))
+      .first();
+    if (earlier !== null && earlier.sweep?.account === event.account) {
+      await ctx.db.patch("activity", earlier._id, fields);
+      return;
+    }
+  }
+  await ctx.db.insert("activity", fields);
+}
+
 // #region on-event
 /**
  * The fleet's `onEvent`: each event about a person's resource becomes one
@@ -78,31 +134,17 @@ export const record = internalMutation({
   returns: v.null(),
   handler: async (ctx, { event }) => {
     if (event.type === "catalogChanged") return null;
-    let person: Id<"users"> | null = null;
-    let resource: string | undefined;
     if (event.type === "sweepDeleted" || event.type === "sweepReported") {
-      const row =
-        event.id === undefined ? null : await personOfRow(ctx, event.id);
-      person =
-        row?.person ??
-        (await personOfResource(
-          ctx,
-          event.account,
-          event.kind,
-          event.providerId,
-        ));
-      resource = row?.resource;
-    } else {
-      const row = await personOfRow(ctx, event.id);
-      person = row?.person ?? null;
-      resource = row?.resource;
+      await recordSweep(ctx, event);
+      return null;
     }
-    if (person === null) return null;
+    const row = await personOfRow(ctx, event.id);
+    if (row === null) return null;
     const detail = describe(event);
     await ctx.db.insert("activity", {
-      person,
+      person: row.person,
       type: event.type,
-      ...(resource === undefined ? {} : { resource }),
+      resource: row.resource,
       ...(detail === undefined ? {} : { detail }),
       at: Date.now(),
     });

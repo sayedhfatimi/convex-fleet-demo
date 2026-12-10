@@ -38,9 +38,21 @@ export default defineSchema({
     /** The row the event is about, as the person holds it (a chain's first id). */
     resource: v.optional(v.string()),
     detail: v.optional(v.string()),
+    /** A sweep's decision about one provider resource, for the findings list. */
+    sweep: v.optional(
+      v.object({
+        account: v.string(),
+        kind: v.string(),
+        providerId: v.string(),
+        name: v.string(),
+        reason: v.optional(v.string()),
+      }),
+    ),
     at: v.number(),
   })
     .index("by_person", ["person", "at"])
+    .index("by_person_type", ["person", "type", "at"])
+    .index("by_person_provider", ["person", "sweep.providerId"])
     .index("by_at", ["at"]),
 
   /** The run ids of each sweep `fleet.sweep` started, for the findings list. */
