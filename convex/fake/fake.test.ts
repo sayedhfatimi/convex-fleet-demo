@@ -526,4 +526,43 @@ describe("the simulated Hetzner", () => {
     const pricing = await call(t, "GET", "/pricing");
     expect(pricing.json.pricing.currency).toBe("EUR");
   });
+
+  test("a real shortage never reaches the simulated Hetzner: stock is the visitor's switch", async () => {
+    vi.useFakeTimers();
+    const { t, fake } = setup();
+    vi.stubEnv("HETZNER_CATALOG_TOKEN", "read-only-test-token");
+    fake.setStock("fsn1", "cpx22", false);
+    fake.withdraw("cpx22", "hel1");
+    const real = new Fleet(components.fleet, {
+      fleetId: "demotest",
+      accounts: [{ id: "hetzner", provider: "hetzner" }],
+      credentials: { query: internal.catalog.credentials },
+      bootUrlBase: `${SITE}/fleet/booted`,
+    });
+    await t.run((ctx) => real.syncCatalog(ctx));
+    await drain(t);
+    // Out of stock at fsn1 and withdrawn at hel1 on the real Hetzner:
+    // the simulated one still offers it in all three.
+    expect((await call(t, "POST", "/servers", server("abcdef-1"))).status).toBe(
+      201,
+    );
+    expect(
+      (
+        await call(
+          t,
+          "POST",
+          "/servers",
+          server("abcdef-2", { location: "hel1" }),
+        )
+      ).status,
+    ).toBe(201);
+  });
+
+  test("text a visitor sees never carries the route key", async () => {
+    const { scrubKey } = await import("../errors");
+    expect(
+      scrubKey(`fetch https://demo.test/fake/${KEY}/sim-a/v1/servers failed`),
+    ).toBe("fetch https://demo.test/fake/<key>/sim-a/v1/servers failed");
+    expect(scrubKey(undefined)).toBeUndefined();
+  });
 });

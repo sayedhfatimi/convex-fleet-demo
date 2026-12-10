@@ -7,6 +7,7 @@
 import type { CatalogTypeInfo } from "@sayedhfatimi/convex-fleet";
 import type { QueryCtx } from "../_generated/server";
 import { catalogFleet } from "../catalog";
+import { TYPE } from "../constants";
 import { LOCATIONS } from "./hetzner";
 
 const CODES = LOCATIONS.map((l) => l.name);
@@ -68,7 +69,9 @@ function fromSynced(t: CatalogTypeInfo): FakeType | null {
     .filter((l) => CODES.includes(l.code))
     .map((l) => ({
       code: l.code,
-      available: l.available === true,
+      // Stock is the visitor's own switch, never the real provider's: a real
+      // shortage must not break every visitor's demo.
+      available: true,
       hourly: l.hourly ?? "0",
       monthly: l.monthly ?? "0",
       hourlyGross: l.gross?.hourly ?? l.hourly ?? "0",
@@ -95,6 +98,19 @@ export async function fakeCatalog(
     .map(fromSynced)
     .filter((t): t is FakeType => t !== null);
   if (types.length === 0) return { types: STAND_IN, currency: "EUR" };
+  // The demo's own type stays offered in all three locations: where the
+  // synced catalog lacks it (withdrawn there, or deprecated), the stand-in
+  // fills in.
+  const standIn = STAND_IN.find((t) => t.name === TYPE) as FakeType;
+  const own = types.find((t) => t.name === TYPE);
+  if (own === undefined) {
+    types.push(standIn);
+  } else {
+    for (const loc of standIn.locations) {
+      if (!own.locations.some((l) => l.code === loc.code))
+        own.locations.push(loc);
+    }
+  }
   return { types, currency: synced.types[0]?.currency ?? "EUR" };
 }
 

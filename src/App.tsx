@@ -133,8 +133,8 @@ export function App() {
                 username and password made in your browser that nobody keeps.
               </p>
               <p>
-                Everything here is simulated: your servers expire within 10
-                minutes; your session and everything else is deleted after 24
+                Everything here is simulated: servers you create expire within
+                10 minutes; your session and everything else is deleted after 24
                 hours.
               </p>
             </>

@@ -6,6 +6,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { scrubKey } from "./errors";
 import { byProviderKey, FAKE_KIND } from "./fake/hetzner";
 import { fleet } from "./fleet";
 
@@ -55,6 +56,10 @@ async function personOfResource(
 }
 
 function describe(event: FleetEvent): string | undefined {
+  return scrubKey(describeRaw(event));
+}
+
+function describeRaw(event: FleetEvent): string | undefined {
   switch (event.type) {
     case "status":
       return `${event.previous} → ${event.status}${event.failingOver ? " (failing over)" : ""}`;
@@ -102,7 +107,7 @@ async function recordSweep(ctx: MutationCtx, event: SweepEvent) {
       kind: event.kind,
       providerId: event.providerId,
       name: fake?.name ?? "",
-      ...(reason === undefined ? {} : { reason }),
+      ...(reason === undefined ? {} : { reason: scrubKey(reason) }),
     },
     at: Date.now(),
   };

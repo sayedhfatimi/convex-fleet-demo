@@ -34,6 +34,7 @@ export const run = internalMutation({
     const old = await ctx.db
       .query("fakeResources")
       .withIndex("by_createdAt", (q) => q.lt("createdAt", cutoff))
+      .filter((q) => q.neq(q.field("state"), "deleted"))
       .take(BATCH);
     for (const r of old) {
       if (r.state === "deleted") continue;

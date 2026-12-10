@@ -1,8 +1,20 @@
 import { useMutation, useQuery_experimental as useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { useEffect, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { IP_LAST_MINUTES_MS, IP_LIFETIME_MS } from "../convex/constants";
 import { Countdown } from "./Countdown";
+
+/** The time now, updated every second. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
 import { clock, Refusal, refusalOf, useRun } from "./refusal";
 import { type Chain, current, LIVE, statusClass, useServers } from "./Servers";
 
@@ -17,6 +29,8 @@ function IpRow({ ip, servers }: { ip: Ip; servers: Chain[] }) {
     .map(current)
     .filter((s) => s.reservedIp === ip.id && LIVE.has(s.status));
   const expires = ip.createdAt + IP_LIFETIME_MS;
+  // Re-rendered each second, so the button greys out on time.
+  const now = useNow();
 
   return (
     <li className={live ? undefined : "closed"}>
@@ -68,7 +82,7 @@ function IpRow({ ip, servers }: { ip: Ip; servers: Chain[] }) {
               <button
                 type="button"
                 className="secondary"
-                disabled={pending || Date.now() >= expires - IP_LAST_MINUTES_MS}
+                disabled={pending || now >= expires - IP_LAST_MINUTES_MS}
                 onClick={() =>
                   run(() =>
                     create({ expiry: 5, callsHome: true, reservedIp: ip.id }),
