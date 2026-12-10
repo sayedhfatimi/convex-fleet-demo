@@ -27,6 +27,8 @@ export default defineSchema({
     createdAt: v.number(),
     serial: v.number(),
     tag: v.optional(v.string()),
+    /** The person's latest adoption run, while it may still be running. */
+    adoptRun: v.optional(v.string()),
   })
     .index("by_createdAt", ["createdAt"])
     .index("by_tag", ["tag"]),

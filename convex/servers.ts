@@ -19,6 +19,7 @@ import {
   IP_EXPIRING,
   NOT_YOURS,
   refuse,
+  scrubKey,
   YOUR_DAILY_CREATES,
   YOUR_LIMIT,
 } from "./errors";
@@ -58,6 +59,10 @@ export async function rowsOf(
     cursor = continueCursor;
   }
 }
+
+/** A row as a visitor may see it: its failure text without the route key. */
+export const scrubbed = (r: ResourceInfo): ResourceInfo =>
+  r.failure === undefined ? r : { ...r, failure: scrubKey(r.failure) };
 
 /** The next number for one of the person's names. */
 export async function nextSerial(
@@ -152,7 +157,7 @@ export const mine = query({
     const person = await signedIn(ctx);
     const rows = await rowsOf(ctx, person, "server");
     const chains = new Map<string, ResourceInfo[]>();
-    for (const row of rows) {
+    for (const row of rows.map(scrubbed)) {
       const head = row.attemptOf ?? row.id;
       chains.set(head, [...(chains.get(head) ?? []), row]);
     }

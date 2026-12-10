@@ -10,6 +10,7 @@ import {
   LIVE,
   nextSerial,
   rowsOf,
+  scrubbed,
   spendCreates,
 } from "./servers";
 
@@ -48,7 +49,7 @@ export const mine = query({
   returns: v.array(vResourceInfo),
   handler: async (ctx) => {
     const person = await signedIn(ctx);
-    return (await rowsOf(ctx, person, "reservedIp")).slice(0, 10);
+    return (await rowsOf(ctx, person, "reservedIp")).slice(0, 10).map(scrubbed);
   },
 });
 

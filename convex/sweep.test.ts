@@ -347,4 +347,21 @@ describe("the findings list", () => {
     });
     expect((await daily()).value).toBe(before.value);
   });
+
+  test("one adoption at a time, and never twice for one server", async () => {
+    vi.useFakeTimers();
+    const { t, fake } = setup();
+    const { id, as } = await signUp(t);
+    const first = await staged(t, fake, id, "existing");
+    const second = await staged(t, fake, id, "existing");
+    await as.mutation(api.adopt.existing, { providerId: first });
+    await expect(
+      as.mutation(api.adopt.existing, { providerId: second }),
+    ).rejects.toMatchObject({ data: { code: "BUSY" } });
+    await settle(t);
+    await expect(
+      as.mutation(api.adopt.existing, { providerId: first }),
+    ).rejects.toMatchObject({ data: { code: "ADOPTED" } });
+    await as.mutation(api.adopt.existing, { providerId: second });
+  });
 });
