@@ -9,6 +9,7 @@
  */
 
 import type * as activity from "../activity.js";
+import type * as adopt from "../adopt.js";
 import type * as auth from "../auth.js";
 import type * as bootScript from "../bootScript.js";
 import type * as catalog from "../catalog.js";
@@ -33,8 +34,10 @@ import type * as ipExpiry from "../ipExpiry.js";
 import type * as ips from "../ips.js";
 import type * as jobs from "../jobs.js";
 import type * as limits from "../limits.js";
+import type * as plant from "../plant.js";
 import type * as providerView from "../providerView.js";
 import type * as servers from "../servers.js";
+import type * as sweep from "../sweep.js";
 import type * as switches from "../switches.js";
 import type * as users from "../users.js";
 
@@ -46,6 +49,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   activity: typeof activity;
+  adopt: typeof adopt;
   auth: typeof auth;
   bootScript: typeof bootScript;
   catalog: typeof catalog;
@@ -70,8 +74,10 @@ declare const fullApi: ApiFromModules<{
   ips: typeof ips;
   jobs: typeof jobs;
   limits: typeof limits;
+  plant: typeof plant;
   providerView: typeof providerView;
   servers: typeof servers;
+  sweep: typeof sweep;
   switches: typeof switches;
   users: typeof users;
 }>;

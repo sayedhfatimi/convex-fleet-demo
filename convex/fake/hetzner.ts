@@ -236,7 +236,7 @@ export async function insert(
   ctx: MutationCtx,
   fields: Omit<
     Doc<"fakeResources">,
-    "_id" | "_creationTime" | "providerId" | "token"
+    "_id" | "_creationTime" | "providerId" | "providerKey" | "token"
   >,
 ): Promise<Doc<"fakeResources"> | null> {
   const m = await meta(ctx);
@@ -250,6 +250,7 @@ export async function insert(
   const id = await ctx.db.insert("fakeResources", {
     ...fields,
     providerId,
+    providerKey: String(providerId),
     ...(token === undefined ? {} : { token }),
   });
   return (await ctx.db.get("fakeResources", id)) as Doc<"fakeResources">;
@@ -286,3 +287,29 @@ export async function setLabels(
     token: labels[LABEL_TOKEN],
   });
 }
+
+/**
+ * The simulated Hetzner's row for a provider id as the component reports
+ * it, tombstones included, or `null`.
+ */
+export async function byProviderKey(
+  ctx: QueryCtx,
+  account: string,
+  kind: Kind,
+  providerKey: string,
+): Promise<Doc<"fakeResources"> | null> {
+  return await ctx.db
+    .query("fakeResources")
+    .withIndex("by_account_kind_key", (q) =>
+      q.eq("account", account).eq("kind", kind).eq("providerKey", providerKey),
+    )
+    .first();
+}
+
+/** The simulated Hetzner's kind for a component resource kind (no images). */
+export const FAKE_KIND: Record<string, Kind | undefined> = {
+  server: "server",
+  reservedIp: "primary_ip",
+  firewall: "firewall",
+  sshKey: "ssh_key",
+};
