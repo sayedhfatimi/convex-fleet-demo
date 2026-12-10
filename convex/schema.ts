@@ -59,6 +59,11 @@ export default defineSchema({
     account: v.string(),
     kind: vFakeKind,
     providerId: v.number(),
+    /**
+     * The provider id as the component reports it (a string), for mapping a
+     * sweep finding, an event or an adoption back to this row.
+     */
+    providerKey: v.string(),
     name: v.string(),
     labels: v.record(v.string(), v.string()),
     /** The `convex-fleet/token` label, copied out for its index. */
@@ -84,6 +89,7 @@ export default defineSchema({
     planted: v.optional(vPlanted),
   })
     .index("by_account_kind_providerId", ["account", "kind", "providerId"])
+    .index("by_account_kind_key", ["account", "kind", "providerKey"])
     .index("by_account_kind_name", ["account", "kind", "name"])
     .index("by_token", ["token"])
     .index("by_visitor", ["visitorTag", "createdAt"])

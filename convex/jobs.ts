@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import { catalogFleet } from "./catalog";
 import { fleet } from "./fleet";
 
@@ -26,18 +26,21 @@ export const tick = internalMutation({
 export const sweep = internalMutation({
   args: {},
   returns: v.array(v.string()),
-  handler: async (ctx) => {
-    const runIds = await fleet.sweep(ctx);
-    const now = Date.now();
-    await ctx.db.insert("sweeps", { runIds, at: now });
-    const old = await ctx.db
-      .query("sweeps")
-      .withIndex("by_at", (q) => q.lt("at", now - SWEEPS_KEPT_MS))
-      .take(50);
-    for (const r of old) await ctx.db.delete("sweeps", r._id);
-    return runIds;
-  },
+  handler: async (ctx) => await sweepAndRecord(ctx),
 });
+
+/** Starts a sweep and keeps its run ids; trims kept ids older than an hour. */
+export async function sweepAndRecord(ctx: MutationCtx): Promise<string[]> {
+  const runIds = await fleet.sweep(ctx);
+  const now = Date.now();
+  await ctx.db.insert("sweeps", { runIds, at: now });
+  const old = await ctx.db
+    .query("sweeps")
+    .withIndex("by_at", (q) => q.lt("at", now - SWEEPS_KEPT_MS))
+    .take(50);
+  for (const r of old) await ctx.db.delete("sweeps", r._id);
+  return runIds;
+}
 
 /**
  * Hourly: the real catalog, read-only, then, a few minutes later, the

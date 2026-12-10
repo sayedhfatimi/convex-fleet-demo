@@ -2,16 +2,8 @@ import { type FleetEvent, onEventArgs } from "@sayedhfatimi/convex-fleet";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type QueryCtx } from "./_generated/server";
-import type { Kind } from "./fake/hetzner";
+import { byProviderKey, FAKE_KIND } from "./fake/hetzner";
 import { fleet } from "./fleet";
-
-/** The simulated Hetzner's kind for a component resource kind. */
-const FAKE_KIND: Record<string, Kind | undefined> = {
-  server: "server",
-  reservedIp: "primary_ip",
-  firewall: "firewall",
-  sshKey: "ssh_key",
-};
 
 async function personByTag(
   ctx: QueryCtx,
@@ -52,14 +44,8 @@ async function personOfResource(
   providerId: string,
 ): Promise<Id<"users"> | null> {
   const fakeKind = FAKE_KIND[kind];
-  const n = Number(providerId);
-  if (fakeKind === undefined || !Number.isSafeInteger(n)) return null;
-  const row = await ctx.db
-    .query("fakeResources")
-    .withIndex("by_account_kind_providerId", (q) =>
-      q.eq("account", account).eq("kind", fakeKind).eq("providerId", n),
-    )
-    .unique();
+  if (fakeKind === undefined) return null;
+  const row = await byProviderKey(ctx, account, fakeKind, providerId);
   return (await personByTag(ctx, row?.visitorTag))?._id ?? null;
 }
 
