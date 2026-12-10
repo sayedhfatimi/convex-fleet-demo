@@ -29,6 +29,8 @@ import type * as fake_switches from "../fake/switches.js";
 import type * as fleet from "../fleet.js";
 import type * as guard from "../guard.js";
 import type * as http from "../http.js";
+import type * as ipExpiry from "../ipExpiry.js";
+import type * as ips from "../ips.js";
 import type * as jobs from "../jobs.js";
 import type * as limits from "../limits.js";
 import type * as providerView from "../providerView.js";
@@ -64,6 +66,8 @@ declare const fullApi: ApiFromModules<{
   fleet: typeof fleet;
   guard: typeof guard;
   http: typeof http;
+  ipExpiry: typeof ipExpiry;
+  ips: typeof ips;
   jobs: typeof jobs;
   limits: typeof limits;
   providerView: typeof providerView;

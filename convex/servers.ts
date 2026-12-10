@@ -9,7 +9,13 @@ import {
   query,
 } from "./_generated/server";
 import { MAX_LIVE_SERVERS, REGION } from "./constants";
-import { DAILY_LIMIT, refuse, YOUR_DAILY_CREATES, YOUR_LIMIT } from "./errors";
+import {
+  DAILY_LIMIT,
+  NOT_YOURS,
+  refuse,
+  YOUR_DAILY_CREATES,
+  YOUR_LIMIT,
+} from "./errors";
 import { fleet } from "./fleet";
 import { owns, signedIn, tagOf, throttle } from "./guard";
 import { rateLimiter } from "./limits";
@@ -95,7 +101,12 @@ export const create = mutation({
       LIVE.has(r.status),
     );
     if (live.length >= MAX_LIVE_SERVERS) refuse("YOUR_LIMIT", YOUR_LIMIT);
-    if (reservedIp !== undefined) await owns(ctx, person, reservedIp);
+    if (
+      reservedIp !== undefined &&
+      (await owns(ctx, person, reservedIp)).kind !== "reservedIp"
+    ) {
+      refuse("NOT_YOURS", NOT_YOURS);
+    }
     // Checked before anything is spent: a refusal costs no shared budget.
     await checkCreates(ctx, person);
     const id = await fleet.createServer(ctx, {
