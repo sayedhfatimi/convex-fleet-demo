@@ -143,15 +143,22 @@ async function main() {
     expiry: 5,
     callsHome: false,
   });
-  const unknown = await until(
-    () => latest(lost),
-    (r) => r?.status !== "requested" && r?.status !== "creating",
-    60_000,
+  // Read from the row's own status events, so a tick that resolves it
+  // between two polls can't hide the `unknown` step.
+  const steps = await until(
+    () => q(api.activity.mine, {}),
+    (a) =>
+      a.some((e) => e.resource === lost && e.detail?.startsWith("unknown → ")),
+    150_000,
   );
+  const path = steps
+    .filter((e) => e.resource === lost && e.type === "status")
+    .map((e) => e.detail);
   check(
     "a lost answer leaves the row unknown, never failed",
-    unknown?.status === "unknown",
-    unknown?.status,
+    path.some((d) => d?.endsWith("→ unknown")) &&
+      !path.some((d) => d?.includes("failed")),
+    path,
   );
   const found = await until(
     () => latest(lost),
