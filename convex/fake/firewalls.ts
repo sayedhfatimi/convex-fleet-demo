@@ -30,18 +30,20 @@ async function appliedTo(
   );
 }
 
-/** A firewall as Hetzner's `firewall` object. */
-async function firewallJson(ctx: MutationCtx, row: Doc<"fakeResources">) {
+/** A firewall as Hetzner's `firewall` object, given its account's live servers. */
+function firewallJson(
+  row: Doc<"fakeResources">,
+  servers: Doc<"fakeResources">[],
+) {
   return {
     id: row.providerId,
     name: row.name,
     labels: row.labels,
     created: iso(row.createdAt),
     rules: row.rules ?? [],
-    applied_to: (await appliedTo(ctx, row)).map((s) => ({
-      type: "server",
-      server: { id: s.providerId },
-    })),
+    applied_to: servers
+      .filter((s) => (s.firewallIds ?? []).includes(row.providerId))
+      .map((s) => ({ type: "server", server: { id: s.providerId } })),
   };
 }
 
@@ -69,9 +71,8 @@ export async function firewalls(
       const rows = (await allLive(ctx, account, "firewall")).filter((r) =>
         matchesSelector(r.labels, query.label_selector),
       );
-      const items = [];
-      for (const r of rows) items.push(await firewallJson(ctx, r));
-      return page("firewalls", items, query);
+      const servers = await allLive(ctx, account, "server");
+      return page("firewalls", rows, query, (r) => firewallJson(r, servers));
     }
     if (method !== "POST") return notFound();
     const name = typeof body.name === "string" ? body.name : "";
@@ -89,13 +90,22 @@ export async function firewalls(
       createdAt: now,
     });
     if (row === null) return FULL();
-    return ok({ firewall: await firewallJson(ctx, row), actions: [] }, 201);
+    return ok(
+      {
+        firewall: firewallJson(row, await allLive(ctx, account, "server")),
+        actions: [],
+      },
+      201,
+    );
   }
   const n = Number(id);
   const row = /^\d+$/.test(id) ? await live(ctx, account, "firewall", n) : null;
   if (row === null) return notFound();
   if (sub === undefined) {
-    if (method === "GET") return ok({ firewall: await firewallJson(ctx, row) });
+    if (method === "GET")
+      return ok({
+        firewall: firewallJson(row, await allLive(ctx, account, "server")),
+      });
     if (method === "PUT") {
       if (body.labels !== undefined) {
         await setLabels(ctx, row, labelsFrom(body.labels));
@@ -104,7 +114,9 @@ export async function firewalls(
         await ctx.db.patch("fakeResources", row._id, { name: body.name });
       }
       const after = (await ctx.db.get("fakeResources", row._id)) ?? row;
-      return ok({ firewall: await firewallJson(ctx, after) });
+      return ok({
+        firewall: firewallJson(after, await allLive(ctx, account, "server")),
+      });
     }
     if (method === "DELETE") {
       if ((await appliedTo(ctx, row)).length > 0) {

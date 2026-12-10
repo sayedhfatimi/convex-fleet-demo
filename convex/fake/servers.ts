@@ -38,16 +38,33 @@ export function statusOf(row: Doc<"fakeResources">, now: number): string {
   return row.state;
 }
 
-/** A server as Hetzner's `server` object. */
-export async function serverJson(
-  ctx: QueryCtx,
-  row: Doc<"fakeResources">,
-  now: number,
-) {
+/**
+ * What rendering servers needs, read once per request: the catalog's
+ * types, and each assigned Primary IP by its server.
+ */
+export type View = {
+  types: Awaited<ReturnType<typeof fakeCatalog>>["types"];
+  ipByServer: Map<number, Doc<"fakeResources">>;
+};
+
+export async function view(ctx: QueryCtx, account: string): Promise<View> {
   const { types } = await fakeCatalog(ctx);
-  const type = types.find((t) => t.name === row.serverType);
+  const ipByServer = new Map<number, Doc<"fakeResources">>();
+  for (const ip of await allLive(ctx, account, "primary_ip")) {
+    if (ip.assignee !== undefined) ipByServer.set(ip.assignee, ip);
+  }
+  return { types, ipByServer };
+}
+
+/** A server as Hetzner's `server` object. */
+export function serverJson(view: View, row: Doc<"fakeResources">, now: number) {
+  const type = view.types.find((t) => t.name === row.serverType);
   const location = LOCATIONS.find((l) => l.name === row.location);
-  const ip = await ipOf(ctx, row);
+  // Its Primary IP's address, if one is assigned, else its own.
+  const assigned = view.ipByServer.get(row.providerId);
+  const ip = assigned
+    ? { id: assigned.providerId, address: assigned.ip ?? "" }
+    : { id: null, address: row.ip ?? ipv4Of(row.providerId) };
   return {
     id: row.providerId,
     name: row.name,
@@ -79,18 +96,6 @@ export async function serverJson(
     backup_window: null,
     primary_disk_size: type?.disk ?? 0,
   };
-}
-
-/** The server's IPv4: its Primary IP's, if one is assigned, else its own. */
-async function ipOf(
-  ctx: QueryCtx,
-  row: Doc<"fakeResources">,
-): Promise<{ id: number | null; address: string }> {
-  const ips = await allLive(ctx, row.account, "primary_ip");
-  const assigned = ips.find((i) => i.assignee === row.providerId);
-  return assigned
-    ? { id: assigned.providerId, address: assigned.ip ?? "" }
-    : { id: null, address: row.ip ?? ipv4Of(row.providerId) };
 }
 
 const POWER: Record<string, { state: string; command: string }> = {
@@ -191,7 +196,7 @@ async function create(
   }
   return ok(
     {
-      server: await serverJson(ctx, row, now),
+      server: serverJson(await view(ctx, account), row, now),
       action: action(row.providerId, "create_server", [], now),
       next_actions: [],
       root_password: null,
@@ -230,16 +235,16 @@ export async function servers(
     const rows = (await allLive(ctx, account, "server")).filter((r) =>
       matchesSelector(r.labels, query.label_selector),
     );
-    const items = [];
-    for (const r of rows) items.push(await serverJson(ctx, r, now));
-    return page("servers", items, query);
+    // Paged before rendering; what rendering reads is read once.
+    const v = await view(ctx, account);
+    return page("servers", rows, query, (r) => serverJson(v, r, now));
   }
   const n = Number(id);
   const row = /^\d+$/.test(id) ? await live(ctx, account, "server", n) : null;
   if (row === null) return notFound();
   if (sub === undefined) {
     if (method === "GET") {
-      return ok({ server: await serverJson(ctx, row, now) });
+      return ok({ server: serverJson(await view(ctx, account), row, now) });
     }
     if (method === "PUT") {
       if (body.labels !== undefined) {
@@ -249,7 +254,7 @@ export async function servers(
         await ctx.db.patch("fakeResources", row._id, { name: body.name });
       }
       const after = (await ctx.db.get("fakeResources", row._id)) ?? row;
-      return ok({ server: await serverJson(ctx, after, now) });
+      return ok({ server: serverJson(await view(ctx, account), after, now) });
     }
     if (method === "DELETE") {
       await deleteServer(ctx, row, now);
