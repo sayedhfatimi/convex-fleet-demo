@@ -9,10 +9,22 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as catalog from "../catalog.js";
 import type * as constants from "../constants.js";
 import type * as errors from "../errors.js";
+import type * as fake_boot from "../fake/boot.js";
+import type * as fake_catalog from "../fake/catalog.js";
+import type * as fake_firewalls from "../fake/firewalls.js";
+import type * as fake_hetzner from "../fake/hetzner.js";
+import type * as fake_ips from "../fake/ips.js";
+import type * as fake_janitor from "../fake/janitor.js";
+import type * as fake_keys from "../fake/keys.js";
+import type * as fake_routes from "../fake/routes.js";
+import type * as fake_servers from "../fake/servers.js";
+import type * as fake_switches from "../fake/switches.js";
 import type * as fleet from "../fleet.js";
 import type * as guard from "../guard.js";
+import type * as http from "../http.js";
 import type * as limits from "../limits.js";
 import type * as users from "../users.js";
 
@@ -24,10 +36,22 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  catalog: typeof catalog;
   constants: typeof constants;
   errors: typeof errors;
+  "fake/boot": typeof fake_boot;
+  "fake/catalog": typeof fake_catalog;
+  "fake/firewalls": typeof fake_firewalls;
+  "fake/hetzner": typeof fake_hetzner;
+  "fake/ips": typeof fake_ips;
+  "fake/janitor": typeof fake_janitor;
+  "fake/keys": typeof fake_keys;
+  "fake/routes": typeof fake_routes;
+  "fake/servers": typeof fake_servers;
+  "fake/switches": typeof fake_switches;
   fleet: typeof fleet;
   guard: typeof guard;
+  http: typeof http;
   limits: typeof limits;
   users: typeof users;
 }>;
