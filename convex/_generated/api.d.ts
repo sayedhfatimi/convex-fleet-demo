@@ -32,6 +32,8 @@ import type * as http from "../http.js";
 import type * as jobs from "../jobs.js";
 import type * as limits from "../limits.js";
 import type * as providerView from "../providerView.js";
+import type * as servers from "../servers.js";
+import type * as switches from "../switches.js";
 import type * as users from "../users.js";
 
 import type {
@@ -65,6 +67,8 @@ declare const fullApi: ApiFromModules<{
   jobs: typeof jobs;
   limits: typeof limits;
   providerView: typeof providerView;
+  servers: typeof servers;
+  switches: typeof switches;
   users: typeof users;
 }>;
 
