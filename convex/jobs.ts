@@ -8,7 +8,10 @@ import { fleet } from "./fleet";
 const SWEEPS_KEPT_MS = 60 * 60 * 1000;
 
 // #region jobs
-/** Each minute: resolve `unknown` rows by token, retry stuck deletes. */
+/**
+ * Each minute: resolve `unknown` rows by token, retry stuck deletes, and
+ * purge ended rows and sweep history past their retention.
+ */
 export const tick = internalMutation({
   args: {},
   returns: v.null(),
