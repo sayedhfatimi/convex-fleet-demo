@@ -94,6 +94,13 @@ describe("limits", () => {
     });
     vi.setSystemTime(new Date("2026-12-11T00:00:01Z"));
     await as.mutation(api.plant.unlabelled, {});
+    // A window, not a bucket: spent just after midnight, it stays spent
+    // all day (a bucket would have refilled by evening).
+    await t.run((ctx) => rateLimiter.limit(ctx, "plantsDaily", { count: 999 }));
+    vi.setSystemTime(new Date("2026-12-11T22:00:00Z"));
+    await expect(as.mutation(api.plant.unlabelled, {})).rejects.toMatchObject({
+      data: { code: "DAILY_LIMIT" },
+    });
   });
 });
 
@@ -103,29 +110,84 @@ describe("the real accounts stay out of visitors' reach", () => {
     import: "default",
     eager: true,
   });
-  /** Where a call on catalogFleet other than a catalog read may appear. */
-  const ALLOWED: Record<string, string[]> = {
-    // The hourly cron's wrapper, internal.
-    "./jobs.ts": ["syncCatalog"],
-  };
+  const own = Object.entries(sources).filter(
+    ([path]) => !/\.test\.ts$|test\.setup\.ts$|_generated\//.test(path),
+  );
 
-  test("no module calls catalogFleet except to read the catalog", () => {
-    let seen = 0;
-    for (const [path, source] of Object.entries(sources)) {
-      if (/\.test\.ts$|test\.setup\.ts$|_generated\//.test(path)) continue;
-      for (const m of source.matchAll(/catalogFleet\s*\.\s*(\w+)/g)) {
-        seen++;
-        const method = m[1] as string;
-        // Reads: the synced catalog tables, and the declarations themselves.
-        if (method === "catalog" || method === "options") continue;
-        expect(
-          ALLOWED[path] ?? [],
-          `${path} calls catalogFleet.${method}`,
-        ).toContain(method);
-      }
+  /**
+   * Every mention of `catalogFleet` outside its declaration is a catalog
+   * read (`.catalog(`), a read of its declared accounts, its import as
+   * itself, or the cron wrapper's sync in jobs.ts: anything else (a
+   * bracket or optional call, an alias, a destructure, a re-export) fails.
+   */
+  function catalogFleetMisuse(path: string, source: string): string[] {
+    const bad: string[] = [];
+    for (const m of source.matchAll(/\bcatalogFleet\b/g)) {
+      const at = m.index ?? 0;
+      const after = source.slice(at + "catalogFleet".length, at + 40);
+      const line = source.slice(
+        source.lastIndexOf("\n", at) + 1,
+        source.indexOf("\n", at),
+      );
+      const ok =
+        /^\.catalog\(/.test(after) ||
+        /^\.options\.accounts\b/.test(after) ||
+        (path === "./jobs.ts" && /^\.syncCatalog\(ctx\)/.test(after)) ||
+        (path === "./catalog.ts" &&
+          /^export const catalogFleet = new Fleet\(/.test(line)) ||
+        (/^import \{[^}]*\bcatalogFleet\b[^}]*\} from "\.\.?\/catalog";$/.test(
+          line.trim(),
+        ) &&
+          !/catalogFleet as\b/.test(line)) ||
+        // Prose in comments names it too.
+        /^\s*(\/\/|\*|\/\*\*)/.test(line);
+      if (!ok) bad.push(`${path}: ${line.trim()}`);
     }
-    // Sanity: the scan sees the reads and the cron's sync.
-    expect(seen).toBeGreaterThanOrEqual(3);
+    return bad;
+  }
+
+  /** Where each sensitive reference may appear at all. */
+  const ONLY_IN: [RegExp, string[]][] = [
+    [/internal\.jobs\.syncCatalog\b/, ["./crons.ts"]],
+    [/internal\.catalog\.credentials\b/, ["./catalog.ts"]],
+    [/\bnew Fleet\(/, ["./fleet.ts", "./catalog.ts"]],
+  ];
+
+  test("no module uses catalogFleet except to read the catalog", () => {
+    const bad = own.flatMap(([path, source]) =>
+      catalogFleetMisuse(path, source),
+    );
+    expect(bad).toEqual([]);
+    const mentions = own.reduce(
+      (n, [, s]) => n + [...s.matchAll(/\bcatalogFleet\b/g)].length,
+      0,
+    );
+    expect(mentions).toBeGreaterThanOrEqual(4);
+  });
+
+  test("the real catalog's sync, credentials and fleets are referenced only where they belong", () => {
+    for (const [re, allowed] of ONLY_IN) {
+      const where = own
+        .filter(([, s]) => re.test(s))
+        .map(([p]) => p)
+        .sort();
+      expect(where, String(re)).toEqual([...allowed].sort());
+    }
+  });
+
+  test("the scan catches a bracket call, an alias, an optional call and a destructure", () => {
+    for (const sample of [
+      'await catalogFleet["syncCatalog"](ctx);',
+      "const f = catalogFleet;",
+      "await catalogFleet?.syncCatalog(ctx);",
+      "const { syncCatalog } = catalogFleet;",
+      'import { catalogFleet as cf } from "./catalog";',
+      "await catalogFleet.syncCatalog(ctx);",
+    ]) {
+      expect(catalogFleetMisuse("./servers.ts", sample), sample).not.toEqual(
+        [],
+      );
+    }
   });
 
   test("jobs.ts, which syncs the real catalog, exports no public function", async () => {

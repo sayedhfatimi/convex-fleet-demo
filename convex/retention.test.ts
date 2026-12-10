@@ -55,6 +55,33 @@ describe("retention", () => {
       ctx.runQuery(components.auth.public.listSessions, { userId: id }),
     );
     expect(sessions).toEqual([]);
+    // Servers before IPs: Hetzner refuses to delete a Primary IP still
+    // assigned to a running server.
+    const deletes = fake.calls
+      .map((c) => c.method)
+      .filter((m) => m === "servers.delete" || m === "reservedIps.delete");
+    expect(deletes).toEqual(["servers.delete", "reservedIps.delete"]);
+    const meta = await t.run((ctx) => ctx.db.query("fakeMeta").first());
+    expect(meta?.live).toBe(0);
+    const username = await t.run((ctx) =>
+      ctx.runQuery(components.authUsername.public.getUsername, {
+        userId: id,
+      }),
+    );
+    expect(username).toBeNull();
+    const writes = await t.run((ctx) =>
+      ctx.runQuery(components.rateLimiter.lib.getValue, {
+        name: "createsPerPerson",
+        key: id,
+        config: {
+          kind: "fixed window",
+          rate: 30,
+          period: 86_400_000,
+          start: 0,
+        },
+      }),
+    );
+    expect(writes.value).toBe(30);
     expect(tagOf(id)).toMatch(/^[a-z0-9]{6}$/);
   });
 
@@ -85,21 +112,29 @@ describe("retention", () => {
       await signUp(t);
     }
     vi.advanceTimersByTime(25 * HOUR);
+    const pending = async () =>
+      (
+        await t.run((ctx) =>
+          ctx.db.system.query("_scheduled_functions").collect(),
+        )
+      ).filter(
+        (s) => s.name.includes("retention") && s.state.kind === "pending",
+      );
+    // At the cap: nothing is done, nothing is scheduled.
     await t.mutation(internal.retention.run, { round: MAX_ROUNDS });
     expect(await t.run((ctx) => ctx.db.query("users").collect())).toHaveLength(
       3,
     );
+    expect(await pending()).toHaveLength(0);
+    // One round below: one person erased, the next round scheduled at the cap.
     await t.mutation(internal.retention.run, { round: MAX_ROUNDS - 1 });
-    // One step, then no reschedule past the cap.
-    const scheduled = await t.run((ctx) =>
-      ctx.db.system.query("_scheduled_functions").collect(),
+    expect(await t.run((ctx) => ctx.db.query("users").collect())).toHaveLength(
+      2,
     );
-    expect(
-      scheduled.filter(
-        (s) => s.name.includes("retention") && s.state.kind === "pending",
-      ),
-    ).toHaveLength(1);
-    await t.finishInProgressScheduledFunctions();
-    await t.mutation(internal.retention.run, { round: MAX_ROUNDS });
+    const next = await pending();
+    expect(next).toHaveLength(1);
+    expect((next[0]?.args[0] as { round?: number } | undefined)?.round).toBe(
+      MAX_ROUNDS,
+    );
   });
 });
