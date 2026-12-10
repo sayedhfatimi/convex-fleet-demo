@@ -52,7 +52,10 @@ export const mine = query({
   },
 });
 
-/** Deletes one of the caller's reserved IPs (its server keeps running). */
+/**
+ * Deletes one of the caller's reserved IPs. While a server holds it the
+ * component refuses (delete the server first).
+ */
 export const remove = mutation({
   args: { id: v.string() },
   returns: v.null(),

@@ -14,7 +14,7 @@ const get = (t: Demo, id: string) => t.run((ctx) => fleet.get(ctx, id));
 describe("reserved IPs", () => {
   test("a server created with an IP is pinned to its location", async () => {
     vi.useFakeTimers();
-    const { t } = setup();
+    const { t, fake } = setup();
     const { as } = await signUp(t);
     const ip = await as.mutation(api.ips.create, {});
     await settle(t);
@@ -34,6 +34,40 @@ describe("reserved IPs", () => {
       location: "fsn1",
       reservedIp: ip,
     });
+    // Only a pinned create carries the IP to the provider.
+    const ipProviderId = (await get(t, ip))?.providerId;
+    const create = fake.calls.find((c) => c.method === "servers.create");
+    expect(
+      (create?.args[0] as { reservedIp?: { providerId: string } } | undefined)
+        ?.reservedIp?.providerId,
+    ).toBe(ipProviderId);
+  });
+
+  test("a server id is not an IP, and an IP in its last minutes takes no server", async () => {
+    vi.useFakeTimers();
+    const { t } = setup();
+    const { as } = await signUp(t);
+    const other = await as.mutation(api.servers.create, {
+      expiry: 5,
+      callsHome: false,
+    });
+    const ip = await as.mutation(api.ips.create, {});
+    await settle(t);
+    await expect(
+      as.mutation(api.servers.create, {
+        expiry: 5,
+        callsHome: false,
+        reservedIp: other,
+      }),
+    ).rejects.toMatchObject({ data: { code: "NOT_YOURS" } });
+    vi.advanceTimersByTime(IP_LIFETIME_MS - 60_000);
+    await expect(
+      as.mutation(api.servers.create, {
+        expiry: 5,
+        callsHome: false,
+        reservedIp: ip,
+      }),
+    ).rejects.toMatchObject({ data: { code: "EXPIRING" } });
   });
 
   test("out of stock at the IP's location fails with no failover", async () => {

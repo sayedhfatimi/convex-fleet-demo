@@ -8,9 +8,15 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
-import { MAX_LIVE_SERVERS, REGION } from "./constants";
+import {
+  IP_LAST_MINUTES_MS,
+  IP_LIFETIME_MS,
+  MAX_LIVE_SERVERS,
+  REGION,
+} from "./constants";
 import {
   DAILY_LIMIT,
+  IP_EXPIRING,
   NOT_YOURS,
   refuse,
   YOUR_DAILY_CREATES,
@@ -101,11 +107,14 @@ export const create = mutation({
       LIVE.has(r.status),
     );
     if (live.length >= MAX_LIVE_SERVERS) refuse("YOUR_LIMIT", YOUR_LIMIT);
-    if (
-      reservedIp !== undefined &&
-      (await owns(ctx, person, reservedIp)).kind !== "reservedIp"
-    ) {
-      refuse("NOT_YOURS", NOT_YOURS);
+    if (reservedIp !== undefined) {
+      const ip = await owns(ctx, person, reservedIp);
+      if (ip.kind !== "reservedIp") refuse("NOT_YOURS", NOT_YOURS);
+      // An IP in its last minutes is about to be deleted by ipExpiry, with
+      // any server holding it: it takes no new server.
+      if (ip.createdAt + IP_LIFETIME_MS - IP_LAST_MINUTES_MS <= Date.now()) {
+        refuse("EXPIRING", IP_EXPIRING);
+      }
     }
     // Checked before anything is spent: a refusal costs no shared budget.
     await checkCreates(ctx, person);

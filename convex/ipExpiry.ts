@@ -7,23 +7,43 @@ import { fleet } from "./fleet";
 /** The most IPs one run looks at (they are at most 2 per person). */
 const MAX_IPS = 50;
 
-/** Every row of a kind and status in the IP account, oldest first. */
-async function rowsIn(
-  ctx: MutationCtx,
-  kind: "server" | "reservedIp",
-  status: ResourceStatus,
-): Promise<ResourceInfo[]> {
+/** Every live reserved IP in the IP account, oldest first. */
+async function liveIps(ctx: MutationCtx): Promise<ResourceInfo[]> {
   const out: ResourceInfo[] = [];
   let cursor: string | null = null;
   for (;;) {
     const { page, isDone, continueCursor } = await fleet.list(ctx, {
       account: IP_ACCOUNT,
-      kind,
-      status,
+      kind: "reservedIp",
+      status: "created",
       paginationOpts: { numItems: 100, cursor },
     });
     out.push(...page);
     if (isDone) return out.reverse();
+    cursor = continueCursor;
+  }
+}
+
+/** The servers holding an IP: its tenant's live servers bound to it. */
+async function holdersOf(
+  ctx: MutationCtx,
+  ip: ResourceInfo,
+): Promise<ResourceInfo[]> {
+  if (ip.tenant === undefined) return [];
+  const out: ResourceInfo[] = [];
+  let cursor: string | null = null;
+  for (;;) {
+    const { page, isDone, continueCursor } = await fleet.list(ctx, {
+      tenant: ip.tenant,
+      kind: "server",
+      paginationOpts: { numItems: 100, cursor },
+    });
+    out.push(
+      ...page.filter(
+        (s) => s.reservedIp === ip.id && HOLDING.includes(s.status),
+      ),
+    );
+    if (isDone) return out;
     cursor = continueCursor;
   }
 }
@@ -51,16 +71,11 @@ export const run = internalMutation({
   returns: v.null(),
   handler: async (ctx) => {
     const cutoff = Date.now() - IP_LIFETIME_MS;
-    const old = (await rowsIn(ctx, "reservedIp", "created"))
+    const old = (await liveIps(ctx))
       .filter((ip) => ip.createdAt <= cutoff)
       .slice(0, MAX_IPS);
-    if (old.length === 0) return null;
-    const holders: ResourceInfo[] = [];
-    for (const status of HOLDING) {
-      holders.push(...(await rowsIn(ctx, "server", status)));
-    }
     for (const ip of old) {
-      const servers = holders.filter((s) => s.reservedIp === ip.id);
+      const servers = await holdersOf(ctx, ip);
       for (const server of servers) {
         if (server.status === "deleting") continue;
         try {
