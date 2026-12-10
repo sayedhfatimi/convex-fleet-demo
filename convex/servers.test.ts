@@ -20,6 +20,15 @@ const createsDaily = (t: Demo) =>
     }),
   );
 
+const createsPerPerson = (t: Demo, person: string) =>
+  t.run((ctx) =>
+    ctx.runQuery(components.rateLimiter.lib.getValue, {
+      name: "createsPerPerson",
+      key: person,
+      config: { kind: "fixed window", rate: 30, period: DAY, start: 0 },
+    }),
+  );
+
 describe("servers", () => {
   test("create in a region writes a row for the caller with expiresAt at most 10 minutes out", async () => {
     vi.useFakeTimers();
@@ -48,16 +57,18 @@ describe("servers", () => {
   test("a fourth live server is refused with YOUR_LIMIT and spends nothing", async () => {
     vi.useFakeTimers();
     const { t } = setup();
-    const { as } = await signUp(t);
+    const { id: person, as } = await signUp(t);
     for (let i = 0; i < 3; i++) {
       await as.mutation(api.servers.create, { expiry: 5, callsHome: false });
     }
     await settle(t);
     const spent = await createsDaily(t);
+    const mineSpent = await createsPerPerson(t, person);
     await expect(
       as.mutation(api.servers.create, { expiry: 5, callsHome: false }),
     ).rejects.toMatchObject({ data: { code: "YOUR_LIMIT" } });
     expect((await createsDaily(t)).value).toBe(spent.value);
+    expect((await createsPerPerson(t, person)).value).toBe(mineSpent.value);
   });
 
   test("capacity on the first candidate fails over and get on the first id returns the second", async () => {
@@ -191,5 +202,44 @@ describe("servers", () => {
       outOfStock: [],
       loseNext: false,
     });
+  });
+
+  test("a failover create counts once: one live server, one create spent", async () => {
+    vi.useFakeTimers();
+    const { t, fake } = setup();
+    const { id: person, as } = await signUp(t);
+    fake.setStock("fsn1", TYPE, false);
+    fake.setStock("nbg1", TYPE, false);
+    const before = await createsPerPerson(t, person);
+    await as.mutation(api.servers.create, { expiry: 5, callsHome: false });
+    await settle(t);
+    const after = await createsPerPerson(t, person);
+    expect(before.value - after.value).toBe(1);
+    // Two failed attempts and one live server: two more creates still fit.
+    await as.mutation(api.servers.create, { expiry: 5, callsHome: false });
+    await as.mutation(api.servers.create, { expiry: 5, callsHome: false });
+    await expect(
+      as.mutation(api.servers.create, { expiry: 5, callsHome: false }),
+    ).rejects.toMatchObject({ data: { code: "YOUR_LIMIT" } });
+  });
+
+  test("mine keeps a live server listed past a dozen finished chains", async () => {
+    vi.useFakeTimers();
+    const { t, fake } = setup();
+    const { as } = await signUp(t);
+    const live = await as.mutation(api.servers.create, {
+      expiry: 10,
+      callsHome: false,
+    });
+    await settle(t);
+    for (const loc of ["fsn1", "nbg1", "hel1"]) fake.setStock(loc, TYPE, false);
+    for (let i = 0; i < 13; i++) {
+      vi.advanceTimersByTime(6000);
+      await as.mutation(api.servers.create, { expiry: 5, callsHome: false });
+      await settle(t);
+    }
+    const mine = await as.query(api.servers.mine, {});
+    expect(mine).toHaveLength(12);
+    expect(mine.map((c) => c.id)).toContain(live);
   });
 });

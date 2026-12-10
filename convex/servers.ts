@@ -131,7 +131,8 @@ export const create = mutation({
  * The caller's servers, newest first, each as its attempt chain: a region
  * create's first row, then its later attempts (`attemptOf` names the
  * first), in candidate order. A failed attempt shows inside its chain, not
- * as a server of its own.
+ * as a server of its own. Every chain still live is listed, then the
+ * newest finished ones.
  */
 export const mine = query({
   args: {},
@@ -146,7 +147,7 @@ export const mine = query({
       const head = row.attemptOf ?? row.id;
       chains.set(head, [...(chains.get(head) ?? []), row]);
     }
-    return [...chains.entries()]
+    const all = [...chains.entries()]
       .map(([id, attempts]) => ({
         id,
         attempts: attempts.sort(
@@ -156,8 +157,17 @@ export const mine = query({
       .sort(
         (a, b) =>
           (b.attempts[0]?.createdAt ?? 0) - (a.attempts[0]?.createdAt ?? 0),
-      )
-      .slice(0, 12);
+      );
+    // Every chain still live (it counts against the limit, so its buttons
+    // must show), then the newest finished ones, 12 in all at most.
+    const live = (c: (typeof all)[number]) =>
+      c.attempts.some((a) => LIVE.has(a.status));
+    const finished = all.filter((c) => !live(c));
+    const shown = new Set([
+      ...all.filter(live),
+      ...finished.slice(0, Math.max(0, 12 - all.filter(live).length)),
+    ]);
+    return all.filter((c) => shown.has(c));
   },
 });
 // #endregion
