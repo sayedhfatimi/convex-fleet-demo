@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
 import type { FakeAdapter } from "@sayedhfatimi/convex-fleet/test";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { api, internal } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { tagOf } from "./guard";
+import { rateLimiter } from "./limits";
 import { type Demo, settle, setup, signUp } from "./test.setup";
 
 afterEach(() => {
@@ -273,5 +274,77 @@ describe("adoption", () => {
     await expect(
       b.as.mutation(api.adopt.existing, { providerId: "nope" }),
     ).rejects.toMatchObject({ data: { code: "NOT_YOURS" } });
+  });
+
+  test("adopting past three live servers is refused", async () => {
+    vi.useFakeTimers();
+    const { t, fake } = setup();
+    const { id, as } = await signUp(t);
+    for (let i = 0; i < 3; i++) {
+      await as.mutation(api.servers.create, { expiry: 5, callsHome: false });
+    }
+    await settle(t);
+    const existing = await staged(t, fake, id, "existing");
+    await expect(
+      as.mutation(api.adopt.existing, { providerId: existing }),
+    ).rejects.toMatchObject({ data: { code: "YOUR_LIMIT" } });
+  });
+});
+
+describe("the findings list", () => {
+  test("a resource the sweep keeps reporting is one finding, updated", async () => {
+    vi.useFakeTimers();
+    const { t, fake } = setup();
+    const { id, as } = await signUp(t);
+    const unlabelled = await staged(t, fake, id, "unlabelled");
+    await sweepPastGrace(t);
+    vi.advanceTimersByTime(2 * 60_000);
+    await t.mutation(internal.jobs.sweep, {});
+    await settle(t);
+    const rows = await t.run((ctx) => ctx.db.query("activity").collect());
+    expect(rows.filter((r) => r.sweep?.providerId === unlabelled)).toHaveLength(
+      1,
+    );
+    const findings = await as.query(api.sweep.findings, {});
+    expect(findings.filter((f) => f.providerId === unlabelled)).toHaveLength(1);
+    expect(findings[0]?.name).toBe(`${tagOf(id)}-unlabelled`);
+  });
+
+  test("a refused plant spends no shared budget", async () => {
+    vi.useFakeTimers();
+    const { t } = setup();
+    const { id, as } = await signUp(t);
+    const daily = () =>
+      t.run((ctx) =>
+        ctx.runQuery(components.rateLimiter.lib.getValue, {
+          name: "plantsDaily",
+          config: {
+            kind: "fixed window",
+            rate: 1000,
+            period: 86_400_000,
+            start: 0,
+          },
+        }),
+      );
+    await t.run((ctx) =>
+      rateLimiter.limit(ctx, "plantsPerPerson", { key: id, count: 20 }),
+    );
+    const before = await daily();
+    await expect(as.mutation(api.plant.leak, {})).rejects.toMatchObject({
+      data: { code: "YOUR_DAILY_LIMIT" },
+    });
+    // A full simulated Hetzner: refused as BUSY, nothing spent either.
+    await t.run((ctx) =>
+      rateLimiter.reset(ctx, "plantsPerPerson", { key: id }),
+    );
+    await t.run(async (ctx) => {
+      const meta = await ctx.db.query("fakeMeta").first();
+      if (meta) await ctx.db.patch(meta._id, { live: 2000 });
+      else await ctx.db.insert("fakeMeta", { nextId: 1, live: 2000 });
+    });
+    await expect(as.mutation(api.plant.leak, {})).rejects.toMatchObject({
+      data: { code: "BUSY" },
+    });
+    expect((await daily()).value).toBe(before.value);
   });
 });

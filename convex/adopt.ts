@@ -1,10 +1,11 @@
 import { v } from "convex/values";
 import { mutation } from "./_generated/server";
-import { SIM_A } from "./constants";
-import { NOT_YOURS, refuse } from "./errors";
+import { MAX_LIVE_SERVERS, SIM_A } from "./constants";
+import { NOT_YOURS, refuse, YOUR_LIMIT } from "./errors";
 import { byProviderKey } from "./fake/hetzner";
 import { fleet } from "./fleet";
 import { owns, signedIn, tagOf, throttle } from "./guard";
+import { LIVE, rowsOf } from "./servers";
 
 // #region adopt
 /**
@@ -28,6 +29,11 @@ export const existing = mutation({
     ) {
       refuse("NOT_YOURS", NOT_YOURS);
     }
+    // An adopted server is a live server of the caller's: it counts.
+    const live = (await rowsOf(ctx, person, "server")).filter((r) =>
+      LIVE.has(r.status),
+    );
+    if (live.length >= MAX_LIVE_SERVERS) refuse("YOUR_LIMIT", YOUR_LIMIT);
     return await fleet.adopt(ctx, {
       account: SIM_A,
       kind: "server",
