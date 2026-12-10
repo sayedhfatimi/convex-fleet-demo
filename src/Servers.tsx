@@ -3,7 +3,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { api } from "../convex/_generated/api";
 import { Countdown } from "./Countdown";
-import { money } from "./format";
+import { costLine } from "./format";
 import { clock, Refusal, refusalOf, useRun } from "./refusal";
 
 export type Chain = FunctionReturnType<typeof api.servers.mine>[number];
@@ -34,15 +34,7 @@ export const current = (chain: Chain): Attempt =>
 export const statusClass = (status: string) => `status status-${status}`;
 
 function Cost({ cost }: { cost: Attempt["costAtCreation"] }) {
-  if (!cost || (cost.hourly === undefined && cost.monthly === undefined)) {
-    return <span className="muted">unknown</span>;
-  }
-  return (
-    <>
-      {money(cost.hourly, cost.currency, 4)} an hour,{" "}
-      {money(cost.monthly, cost.currency, 2)} a month
-    </>
-  );
+  return costLine(cost) ?? <span className="muted">unknown</span>;
 }
 
 /** Where each candidate the create tried ended, in the region's order. */

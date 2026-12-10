@@ -23,6 +23,23 @@ export function money(
   }
 }
 
+/**
+ * A server's cost at creation, per hour and per month, or `null` when it is
+ * unknown: no cost, no figures, or no currency (the component leaves the
+ * currency out of an unknown cost).
+ */
+export function costLine(
+  cost:
+    | { hourly?: string; monthly?: string; currency?: string; source: string }
+    | undefined,
+): string | null {
+  if (!cost || cost.source === "unknown" || cost.currency === undefined) {
+    return null;
+  }
+  if (cost.hourly === undefined && cost.monthly === undefined) return null;
+  return `${money(cost.hourly, cost.currency, 4)} an hour, ${money(cost.monthly, cost.currency, 2)} a month`;
+}
+
 /** Memory in gigabytes, as the providers sell it. */
 export function memory(mb: number): string {
   const gb = mb / 1024;
