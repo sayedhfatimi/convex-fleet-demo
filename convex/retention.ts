@@ -123,8 +123,7 @@ async function purgeActivity(
  * same way. A person whose step throws is skipped (`after` and `afterId`
  * move past them) so they cannot block the others; the next run retries.
  * The component's own finished rows and sweep records are purged by its
- * retention option (core change C2), which the demo needs before it is
- * public.
+ * `retention` option (`convex/fleet.ts`), a day after they end.
  */
 export const run = internalMutation({
   args: {

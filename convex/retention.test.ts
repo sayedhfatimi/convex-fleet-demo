@@ -20,6 +20,41 @@ async function erase(t: Demo) {
   }
 }
 
+describe("the component's retention", () => {
+  test("a deleted server's row and a finished sweep run are purged a day later", async () => {
+    vi.useFakeTimers();
+    const { t } = setup();
+    const { as } = await signUp(t);
+    const id = await as.mutation(api.servers.create, {
+      expiry: 10,
+      callsHome: false,
+    });
+    await settle(t);
+    await as.mutation(api.servers.remove, { id });
+    await settle(t);
+    expect((await t.run((ctx) => fleet.get(ctx, id)))?.status).toBe("deleted");
+    const [run] = await t.mutation(internal.jobs.sweep, {});
+    await settle(t);
+    expect(run).toBeDefined();
+    const report = () => t.run((ctx) => fleet.sweepReport(ctx, run as string));
+    expect(await report()).not.toBeNull();
+
+    // Under a day: both kept.
+    vi.advanceTimersByTime(23 * HOUR);
+    await t.mutation(internal.jobs.tick, {});
+    await settle(t);
+    expect(await t.run((ctx) => fleet.get(ctx, id))).not.toBeNull();
+    expect(await report()).not.toBeNull();
+
+    // Past a day: both gone.
+    vi.advanceTimersByTime(2 * HOUR);
+    await t.mutation(internal.jobs.tick, {});
+    await settle(t);
+    expect(await t.run((ctx) => fleet.get(ctx, id))).toBeNull();
+    expect(await report()).toBeNull();
+  });
+});
+
 describe("retention", () => {
   test("a 25-hour-old person is erased with their servers, IPs, planted resources, activity and sessions", async () => {
     vi.useFakeTimers();

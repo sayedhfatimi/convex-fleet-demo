@@ -70,10 +70,10 @@ export const fleet = new Fleet(components.fleet, {
   sweep: { grace: "1m" },
   bootDeadline: "2m",
   bootUrlBase: `${SITE}/fleet/booted`,
-  // TODO(C2): `retention: { rows: "1h", sweep: "1h" }` once the convex-fleet
-  // release that carries retention is installed. The demo is not merged
-  // (made public) before then: without it the register keeps every
-  // finished row and sweep record.
+  // The shortest retention the component allows: deleted and failed rows
+  // a day after they ended, sweep and adoption runs a day after they
+  // finished. Sightings keep their own 7-day floor.
+  retention: { rows: "1d", sweep: "1d" },
 });
 // #endregion
 
