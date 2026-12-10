@@ -10,6 +10,7 @@ export const YOUR_DAILY_CREATES =
   "You've used this session's creates for today.";
 export const YOUR_DAILY_PLANTS =
   "You've used this session's planted resources for today.";
+export const IP_EXPIRING = "That IP is about to expire. Create another one.";
 export const NOT_YOURS = "That isn't yours, or it's gone.";
 export const SIGN_IN = "Sign in to use the demo.";
 

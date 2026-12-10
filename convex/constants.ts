@@ -25,6 +25,9 @@ export const MAX_LIVE_IPS = 2;
 /** A reserved IP lives this long; the demo's `ipExpiry` cron deletes it. */
 export const IP_LIFETIME_MS = 20 * 60 * 1000;
 
+/** In its last minutes a reserved IP takes no new server. */
+export const IP_LAST_MINUTES_MS = 2 * 60 * 1000;
+
 /**
  * The demo key set's one public key. Its private half was never kept: the
  * key is here only so the declared key set is real, and no server is ever
