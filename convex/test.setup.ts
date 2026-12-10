@@ -99,3 +99,59 @@ export async function signUp(t: Demo) {
 export async function drain(t: Demo): Promise<void> {
   await t.finishAllScheduledFunctions(vi.runAllTimers);
 }
+
+type ScheduledRow = { state: { kind: string }; scheduledTime: number };
+
+type InComponent = {
+  runInComponent<T>(
+    path: string,
+    fn: (ctx: {
+      db: {
+        system: {
+          query(table: string): { collect(): Promise<ScheduledRow[]> };
+        };
+      };
+    }) => Promise<T>,
+  ): Promise<T>;
+};
+
+/** The fleet component, its six Workpools and their batch workers. */
+const COMPONENTS = ["fleet"].concat(
+  ...["hetzner", "aws", "vultr", "linode", "digitalocean", "callbacks"].map(
+    (pool) => [`fleet/${pool}`, `fleet/${pool}/batchWorker`],
+  ),
+);
+
+/**
+ * Runs, in time order, the scheduled work due within `windowMs` (default
+ * 30 s: creates, events and the pools' retries), moving the fake clock to
+ * each in turn. Unlike `drain`, later work (a boot deadline, an expiry)
+ * stays scheduled. Needs `vi.useFakeTimers()`.
+ */
+export async function settle(t: Demo, windowMs = 30_000): Promise<void> {
+  const until = Date.now() + windowMs;
+  const inComponent = (t as unknown as InComponent).runInComponent.bind(t);
+  for (let i = 0; i < 10_000; i++) {
+    await t.finishInProgressScheduledFunctions();
+    const lists = [
+      (await t.run((ctx) =>
+        ctx.db.system.query("_scheduled_functions").collect(),
+      )) as unknown as ScheduledRow[],
+    ];
+    for (const path of COMPONENTS) {
+      lists.push(
+        await inComponent(path, (ctx) =>
+          ctx.db.system.query("_scheduled_functions").collect(),
+        ),
+      );
+    }
+    const due = lists
+      .flat()
+      .filter((f) => f.state.kind === "pending")
+      .map((f) => f.scheduledTime);
+    const next = due.length ? Math.min(...due) : undefined;
+    if (next === undefined || next > until) return;
+    vi.advanceTimersByTime(Math.max(0, next - Date.now()));
+  }
+  throw new Error("settle: scheduled work never ran out");
+}

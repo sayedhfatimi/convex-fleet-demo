@@ -1,0 +1,219 @@
+/// <reference types="vite/client" />
+import {
+  createFakeAdapter,
+  registerAdapter,
+} from "@sayedhfatimi/convex-fleet/test";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import { catalogFleet } from "./catalog";
+import { REGION } from "./constants";
+import { fleet } from "./fleet";
+import { tagOf } from "./guard";
+import { type Demo, drain, settle, setup, signUp } from "./test.setup";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const SITE = "https://demo.test";
+
+async function createFor(t: Demo, person: string, callsHome = true) {
+  return await t.run((ctx) =>
+    fleet.createServer(ctx, {
+      region: REGION,
+      name: `${tagOf(person)}-1`,
+      tenant: person,
+      bootParams: { callsHome },
+    }),
+  );
+}
+
+describe("the catalog fleet's credentials", () => {
+  test("refuse create, delete, list, read and power; give catalog and quota", async () => {
+    const { t } = setup();
+    const ask = (purpose: string, account = "vultr") =>
+      t.query(internal.catalog.credentials, {
+        account,
+        purpose: purpose as "catalog",
+        fleetId: "demotest",
+      });
+    for (const purpose of [
+      "create",
+      "delete",
+      "list",
+      "read",
+      "power",
+      "price",
+    ]) {
+      expect(await ask(purpose)).toBeNull();
+    }
+    expect(await ask("catalog")).toEqual({ token: "public" });
+    expect(await ask("quota", "linode")).toEqual({ token: "public" });
+    // A real account's variable unset: nothing to give, so it throws by name
+    // (the component reports only CREDENTIALS).
+    await expect(ask("catalog", "hetzner")).rejects.toThrow(
+      /HETZNER_CATALOG_TOKEN/,
+    );
+  });
+
+  test("refuse another fleet id", async () => {
+    const { t } = setup();
+    expect(
+      await t.query(internal.catalog.credentials, {
+        account: "vultr",
+        purpose: "catalog",
+        fleetId: "prod",
+      }),
+    ).toBeNull();
+  });
+
+  test("catalog sync stores Vultr and Linode with no token", async () => {
+    vi.useFakeTimers();
+    const { t } = setup();
+    registerAdapter("vultr", createFakeAdapter({ provider: "vultr" }));
+    registerAdapter("linode", createFakeAdapter({ provider: "linode" }));
+    await t.mutation(internal.jobs.syncCatalog, {});
+    await drain(t);
+    for (const account of ["vultr", "linode"]) {
+      const view = await t.run((ctx) => catalogFleet.catalog(ctx, { account }));
+      expect(view.types.length, account).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("the simulated fleet", () => {
+  test("never calls its credentials handle", async () => {
+    vi.useFakeTimers();
+    const { t, fake } = setup();
+    const { id } = await signUp(t);
+    const row = await createFor(t, id);
+    await drain(t);
+    // The handle throws: had it been called, the create would have failed
+    // with CREDENTIALS. The fake made the server and the row is created.
+    expect(fake.resources("server")).toHaveLength(1);
+    expect(await t.run((ctx) => fleet.get(ctx, row))).toMatchObject({
+      status: "created",
+      account: "sim-a",
+      location: "fsn1",
+    });
+    expect(fake.calls.map((c) => c.method)).toContain("servers.create");
+  });
+
+  test("a booted event lands in its owner's activity", async () => {
+    vi.useFakeTimers();
+    const { t, fake } = setup();
+    const { id, as } = await signUp(t);
+    await createFor(t, id);
+    // Not `drain`: that would run the 2-minute boot deadline too.
+    await settle(t);
+    const create = fake.calls.find((c) => c.method === "servers.create");
+    const script =
+      (create?.args[0] as { bootScript?: string } | undefined)?.bootScript ??
+      "";
+    const url = /"(https:\/\/demo\.test\/fleet\/booted\?t=[^"]+)"/.exec(
+      script,
+    )?.[1];
+    expect(url).toBeDefined();
+    const res = await t.fetch((url as string).slice(SITE.length), {
+      method: "POST",
+    });
+    expect(res.status).toBe(204);
+    await settle(t);
+    const activity = await as.query(api.activity.mine, {});
+    expect(activity.map((a) => a.type)).toContain("booted");
+  });
+
+  test("render writes the booted URL only when callsHome", async () => {
+    const { t } = setup();
+    const bootedUrl = `${SITE}/fleet/booted?t=${"x".repeat(43)}`;
+    const render = (callsHome: unknown) =>
+      t.query(internal.bootScript.render, {
+        id: "row",
+        tenant: null,
+        bootedUrl,
+        params: { callsHome } as Record<string, boolean>,
+      });
+    expect(await render(true)).toContain(bootedUrl);
+    expect(await render(false)).not.toContain("booted");
+    expect(await render("yes")).not.toContain(bootedUrl);
+  });
+
+  test("a sweepDeleted event for a deleted planted server lands in its visitor's activity", async () => {
+    const { t } = setup();
+    const { id, as } = await signUp(t);
+    await t.run((ctx) =>
+      ctx.db.insert("fakeResources", {
+        account: "sim-a",
+        kind: "server",
+        providerId: 77,
+        name: `${tagOf(id)}-leak`,
+        labels: {},
+        state: "deleted",
+        createdAt: Date.now(),
+        deletedAt: Date.now(),
+        visitorTag: tagOf(id),
+        planted: "leak",
+      }),
+    );
+    await t.mutation(internal.events.record, {
+      event: {
+        type: "sweepDeleted",
+        account: "sim-a",
+        kind: "server",
+        providerId: "77",
+        runId: "run",
+      },
+    });
+    // Nobody's resource: dropped.
+    await t.mutation(internal.events.record, {
+      event: {
+        type: "sweepReported",
+        account: "sim-a",
+        kind: "server",
+        providerId: "78",
+        runId: "run",
+        reason: "unlabelled",
+      },
+    });
+    const activity = await as.query(api.activity.mine, {});
+    expect(activity.map((a) => a.type)).toEqual(["sweepDeleted"]);
+    expect(
+      await t.run((ctx) => ctx.db.query("activity").collect()),
+    ).toHaveLength(1);
+  });
+
+  test("the provider view and activity list only the caller's", async () => {
+    vi.useFakeTimers();
+    const { t } = setup();
+    const a = await signUp(t);
+    const b = await signUp(t);
+    await createFor(t, a.id);
+    await drain(t);
+    for (const [who, tag] of [
+      [a, tagOf(a.id)],
+      [b, tagOf(b.id)],
+    ] as const) {
+      await t.run((ctx) =>
+        ctx.db.insert("fakeResources", {
+          account: "sim-a",
+          kind: "server",
+          providerId: who === a ? 1 : 2,
+          name: `${tag}-1`,
+          labels: {},
+          state: "running",
+          createdAt: Date.now(),
+          visitorTag: tag,
+        }),
+      );
+    }
+    const viewA = await a.as.query(api.providerView.mine, {});
+    expect(viewA.map((r) => r.providerId)).toEqual([1]);
+    const viewB = await b.as.query(api.providerView.mine, {});
+    expect(viewB.map((r) => r.providerId)).toEqual([2]);
+    expect((await a.as.query(api.activity.mine, {})).length).toBeGreaterThan(0);
+    expect(await b.as.query(api.activity.mine, {})).toEqual([]);
+    await expect(t.query(api.activity.mine, {})).rejects.toMatchObject({
+      data: { code: "UNAUTHENTICATED" },
+    });
+  });
+});

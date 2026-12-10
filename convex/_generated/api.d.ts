@@ -8,10 +8,14 @@
  * @module
  */
 
+import type * as activity from "../activity.js";
 import type * as auth from "../auth.js";
+import type * as bootScript from "../bootScript.js";
 import type * as catalog from "../catalog.js";
 import type * as constants from "../constants.js";
+import type * as crons from "../crons.js";
 import type * as errors from "../errors.js";
+import type * as events from "../events.js";
 import type * as fake_boot from "../fake/boot.js";
 import type * as fake_catalog from "../fake/catalog.js";
 import type * as fake_firewalls from "../fake/firewalls.js";
@@ -25,7 +29,9 @@ import type * as fake_switches from "../fake/switches.js";
 import type * as fleet from "../fleet.js";
 import type * as guard from "../guard.js";
 import type * as http from "../http.js";
+import type * as jobs from "../jobs.js";
 import type * as limits from "../limits.js";
+import type * as providerView from "../providerView.js";
 import type * as users from "../users.js";
 
 import type {
@@ -35,10 +41,14 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  activity: typeof activity;
   auth: typeof auth;
+  bootScript: typeof bootScript;
   catalog: typeof catalog;
   constants: typeof constants;
+  crons: typeof crons;
   errors: typeof errors;
+  events: typeof events;
   "fake/boot": typeof fake_boot;
   "fake/catalog": typeof fake_catalog;
   "fake/firewalls": typeof fake_firewalls;
@@ -52,7 +62,9 @@ declare const fullApi: ApiFromModules<{
   fleet: typeof fleet;
   guard: typeof guard;
   http: typeof http;
+  jobs: typeof jobs;
   limits: typeof limits;
+  providerView: typeof providerView;
   users: typeof users;
 }>;
 

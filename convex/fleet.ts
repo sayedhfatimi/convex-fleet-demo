@@ -60,6 +60,8 @@ export const fleet = new Fleet(components.fleet, {
   ],
   keySets: [{ name: "demo", publicKeys: [DEMO_PUBLIC_KEY] }],
   credentials: { query: internal.fleet.credentials },
+  bootScript: { query: internal.bootScript.render },
+  onEvent: internal.events.record,
   // A demo choice, not advice: the default grace is 1 hour. 1 minute is
   // safe here because every create writes its row before the provider call
   // and the sweep matches an `unknown` row by its token.

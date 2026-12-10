@@ -7,6 +7,7 @@ import {
   query,
 } from "./_generated/server";
 import { BUSY, DAILY_LIMIT, refuse } from "./errors";
+import { tagOf } from "./guard";
 import { rateLimiter } from "./limits";
 
 // #region new-person
@@ -27,7 +28,12 @@ export const create = internalMutation({
     if (!daily.ok) refuse("DAILY_LIMIT", DAILY_LIMIT);
     await rateLimiter.limit(ctx, "signUpBurst");
     await rateLimiter.limit(ctx, "signUpDaily");
-    return await ctx.db.insert("users", { createdAt: Date.now(), serial: 0 });
+    const id = await ctx.db.insert("users", {
+      createdAt: Date.now(),
+      serial: 0,
+    });
+    await ctx.db.patch("users", id, { tag: tagOf(id) });
+    return id;
   },
 });
 // #endregion

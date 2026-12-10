@@ -18,10 +18,35 @@ export const vPlanted = v.union(
 );
 
 export default defineSchema({
-  /** One row per demo person; `serial` numbers their servers' and IPs' names. */
-  users: defineTable({ createdAt: v.number(), serial: v.number() }).index(
-    "by_createdAt",
-    ["createdAt"],
+  /**
+   * One row per demo person. `serial` numbers their servers' and IPs'
+   * names; `tag` (`tagOf` their id) is how the simulated Hetzner knows
+   * their resources, so a sweep event can be traced back to them.
+   */
+  users: defineTable({
+    createdAt: v.number(),
+    serial: v.number(),
+    tag: v.optional(v.string()),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_tag", ["tag"]),
+
+  /** What a person sees in Activity: the fleet's events about their resources. */
+  activity: defineTable({
+    person: v.id("users"),
+    type: v.string(),
+    /** The row the event is about, as the person holds it (a chain's first id). */
+    resource: v.optional(v.string()),
+    detail: v.optional(v.string()),
+    at: v.number(),
+  })
+    .index("by_person", ["person", "at"])
+    .index("by_at", ["at"]),
+
+  /** The run ids of each sweep `fleet.sweep` started, for the findings list. */
+  sweeps: defineTable({ runIds: v.array(v.string()), at: v.number() }).index(
+    "by_at",
+    ["at"],
   ),
 
   /**
