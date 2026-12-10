@@ -56,9 +56,14 @@ async function publicFunctions() {
       if (reg?.isPublic !== true || typeof reg.exportArgs !== "function") {
         continue;
       }
+      const exported = JSON.parse(reg.exportArgs());
       out.push({
         name: `${path.slice(2, -3)}.${name}`,
-        args: fieldNames(JSON.parse(reg.exportArgs())),
+        // No args validator at all: anything could be passed, so it fails.
+        args:
+          exported?.type === "any"
+            ? ["<no args validator>"]
+            : fieldNames(exported),
       });
     }
   }
@@ -83,7 +88,9 @@ describe("safety", () => {
       ]),
     );
     for (const fn of fns) {
-      const bad = fn.args.filter((a) => FORBIDDEN_FIELDS.has(a));
+      const bad = fn.args.filter(
+        (a) => FORBIDDEN_FIELDS.has(a) || a === "<no args validator>",
+      );
       expect(bad, `${fn.name} takes ${bad.join(", ")}`).toEqual([]);
     }
   });
