@@ -218,11 +218,12 @@ export function App() {
             <p>
               A server that calls home is <code>booted</code> 5 to 20 seconds
               after it is created: the simulated Hetzner reads the booted URL
-              from the rendered boot script and POSTs to it once, as cloud-init
-              would. The URL is single-use: a replay gets the same 404 as a
-              wrong token. A server that never calls home has no URL in its
-              script, and raises <code>bootMissed</code> at the 2-minute
-              deadline.
+              and its single-use token from the rendered boot script and POSTs
+              the token to it once, in the body, as cloud-init would. The token
+              never goes in the URL, which access logs record: a token in the
+              query string, a replay or a wrong token all get the same 404. A
+              server that never calls home has neither in its script, and raises{" "}
+              <code>bootMissed</code> at the 2-minute deadline.
             </p>
           }
           code={regionsNamed("boot-script", "booted")}

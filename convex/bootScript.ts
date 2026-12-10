@@ -1,6 +1,7 @@
 import { bootScriptArgs } from "@sayedhfatimi/convex-fleet";
 import { v } from "convex/values";
 import { internalQuery } from "./_generated/server";
+import { bootLine } from "./bootLine";
 
 // #region boot-script
 /**
@@ -8,12 +9,12 @@ import { internalQuery } from "./_generated/server";
  * just before the provider call, and never stored. Nothing a visitor types
  * reaches it: only `params.callsHome`, a boolean the demo sets. The line
  * that calls the booted URL is written only when it is true, so a server
- * that "never calls home" has no URL in its script at all.
+ * that "never calls home" has neither the URL nor the token in its script.
  */
 export const render = internalQuery({
   args: bootScriptArgs,
   returns: v.string(),
-  handler: async (_ctx, { bootedUrl, params }) => {
+  handler: async (_ctx, { bootedUrl, bootToken, params }) => {
     const lines = [
       "#cloud-config",
       "# convex-fleet demo: a simulated server; nothing here really runs.",
@@ -22,7 +23,8 @@ export const render = internalQuery({
     ];
     if (params.callsHome === true) {
       // Once, when cloud-init reaches this line: the server has booted.
-      lines.push(`  - [curl, -fsS, -X, POST, "${bootedUrl}"]`);
+      // The token goes in the body, never in the URL.
+      lines.push(bootLine(bootedUrl, bootToken));
     }
     return `${lines.join("\n")}\n`;
   },

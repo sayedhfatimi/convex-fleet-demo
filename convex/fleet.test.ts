@@ -5,6 +5,7 @@ import {
 } from "@sayedhfatimi/convex-fleet/test";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import { parseBootLine } from "./bootLine";
 import { catalogFleet } from "./catalog";
 import { REGION, TYPE } from "./constants";
 import { fleet } from "./fleet";
@@ -110,12 +111,17 @@ describe("the simulated fleet", () => {
     const script =
       (create?.args[0] as { bootScript?: string } | undefined)?.bootScript ??
       "";
-    const url = /"(https:\/\/demo\.test\/fleet\/booted\?t=[^"]+)"/.exec(
-      script,
-    )?.[1];
-    expect(url).toBeDefined();
-    const res = await t.fetch((url as string).slice(SITE.length), {
+    const call = parseBootLine(script);
+    expect(call?.url).toBe(`${SITE}/fleet/booted`);
+    // A token in the query string is refused, as anywhere but the body.
+    const inQuery = await t.fetch(`/fleet/booted?t=${call?.token}`, {
       method: "POST",
+    });
+    expect(inQuery.status).toBe(404);
+    const res = await t.fetch("/fleet/booted", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: call?.token }),
     });
     expect(res.status).toBe(204);
     await settle(t);
@@ -123,19 +129,26 @@ describe("the simulated fleet", () => {
     expect(activity.map((a) => a.type)).toContain("booted");
   });
 
-  test("render writes the booted URL only when callsHome", async () => {
+  test("render writes the URL and the token only when callsHome", async () => {
     const { t } = setup();
-    const bootedUrl = `${SITE}/fleet/booted?t=${"x".repeat(43)}`;
+    const bootedUrl = `${SITE}/fleet/booted`;
+    const bootToken = "x".repeat(43);
     const render = (callsHome: unknown) =>
       t.query(internal.bootScript.render, {
         id: "row",
         tenant: null,
         bootedUrl,
+        bootToken,
         params: { callsHome } as Record<string, boolean>,
       });
-    expect(await render(true)).toContain(bootedUrl);
-    expect(await render(false)).not.toContain("booted");
-    expect(await render("yes")).not.toContain(bootedUrl);
+    const calls = await render(true);
+    expect(parseBootLine(calls)).toEqual({ url: bootedUrl, token: bootToken });
+    expect(calls).not.toContain("?t=");
+    for (const no of [false, "yes"]) {
+      const script = await render(no);
+      expect(script).not.toContain(bootToken);
+      expect(script).not.toContain(bootedUrl);
+    }
   });
 
   test("a sweepDeleted event for a deleted planted server lands in its visitor's activity", async () => {
