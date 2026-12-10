@@ -5,8 +5,8 @@ import { fleet } from "./fleet";
 const http = httpRouter();
 
 // #region booted
-// A server calls this once it has booted, at the single-use URL its boot
-// script was given.
+// A server POSTs its single-use token here once it has booted, in a JSON
+// body (or as `Authorization: Bearer`), never in the URL.
 http.route({
   path: "/fleet/booted",
   method: "POST",

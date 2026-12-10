@@ -16,7 +16,7 @@
   "dependencies": {
     "@convex-dev/auth": "2.1.0",
     "@convex-dev/rate-limiter": "^0.4.3",
-    "@sayedhfatimi/convex-fleet": "file:./vendor/sayedhfatimi-convex-fleet-0.0.0-3a51c0a.tgz",
+    "@sayedhfatimi/convex-fleet": "file:./vendor/sayedhfatimi-convex-fleet-0.0.0-bedead9.tgz",
     "convex": "^1.51.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -7,7 +7,7 @@
       "dependencies": {
         "@convex-dev/auth": "2.1.0",
         "@convex-dev/rate-limiter": "^0.4.3",
-        "@sayedhfatimi/convex-fleet": "file:./vendor/sayedhfatimi-convex-fleet-0.0.0-3a51c0a.tgz",
+        "@sayedhfatimi/convex-fleet": "file:./vendor/sayedhfatimi-convex-fleet-0.0.0-bedead9.tgz",
         "convex": "^1.51.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -189,7 +189,7 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.2", "", {}, "sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA=="],
 
-    "@sayedhfatimi/convex-fleet": ["@sayedhfatimi/convex-fleet@./vendor/sayedhfatimi-convex-fleet-0.0.0-3a51c0a.tgz", { "dependencies": { "@convex-dev/workpool": "^0.5.1", "aws4fetch": "1.0.20", "convex-helpers": "^0.1.138" }, "peerDependencies": { "convex": "^1.51.1" } }, "sha512-OBb6vGFuhodHqF/cXJV+cjvGoxAMRGyUCn4sVwonhuBo3sDDlUZApPpcaAy/vdUYvnj2TJRBnmC0Oh8C4Xbr6A=="],
+    "@sayedhfatimi/convex-fleet": ["@sayedhfatimi/convex-fleet@./vendor/sayedhfatimi-convex-fleet-0.0.0-bedead9.tgz", { "dependencies": { "@convex-dev/workpool": "^0.5.1", "aws4fetch": "1.0.20", "convex-helpers": "^0.1.138" }, "peerDependencies": { "convex": "^1.51.1" } }, "sha512-A0/qzj4QeT973aws8z+EnTjvKUm0Hh0Vr37uOMLZvLZ4xJadWGaVXZzYfD/6roetWTyqz/OW1bEGXHpbWLdWQg=="],
 
     "@simplewebauthn/browser": ["@simplewebauthn/browser@14.2.0", "", {}, "sha512-NQlI3PqGBCJ6HN/VdEltGWr4fqPawbDftgULgMJKd9H84rcJ/I7u11zXjCz7hBHf3/RlhOhXIeuPJo7jbJhu7w=="],
 
