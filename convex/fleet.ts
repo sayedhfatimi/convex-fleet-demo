@@ -66,7 +66,9 @@ export const fleet = new Fleet(components.fleet, {
   onEvent: internal.events.record,
   // A demo choice, not advice: the default grace is 1 hour. 1 minute is
   // safe here because every create writes its row before the provider call
-  // and the sweep matches an `unknown` row by its token.
+  // and the sweep matches an `unknown` row by its token. The grace also
+  // sets when `tick` gives an `unknown` row up as `failed`: after it, and
+  // never sooner than 60 seconds.
   sweep: { grace: "1m" },
   bootDeadline: "2m",
   bootUrlBase: `${SITE}/fleet/booted`,

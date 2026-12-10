@@ -184,8 +184,8 @@ export function App() {
             <p>
               Mark <code>fsn1</code> or <code>nbg1</code> out of stock (for you
               only) and create again. The simulated Hetzner answers{" "}
-              <code>412 resource_unavailable</code>, as the real one does: the
-              first attempt&apos;s row is <code>failed</code>, the next
+              <code>412 resource_unavailable</code>, as Hetzner documents it:
+              the first attempt&apos;s row is <code>failed</code>, the next
               candidate&apos;s row is created, and the id the create returned
               leads to it. The candidates are tried in their declared order.
             </p>
@@ -201,8 +201,9 @@ export function App() {
             <p>
               Arm it, then create: the simulated Hetzner makes the server, then
               answers <code>503</code>. The row becomes <code>unknown</code>,
-              never <code>failed</code>, because the server may exist. Within a
-              couple of minutes <code>tick</code>, which runs every minute,
+              not <code>failed</code>, because the server may exist; only a
+              lookup that still misses it after the grace would fail it. Within
+              a couple of minutes <code>tick</code>, which runs every minute,
               finds it by its token and the row moves to <code>created</code>,
               with no second server.
             </p>
@@ -286,8 +287,8 @@ export function App() {
               The fleet&apos;s <code>onEvent</code> writes these rows: status
               changes, <code>booted</code>, <code>bootMissed</code>,{" "}
               <code>attachFailed</code>, <code>deleteRefused</code>,{" "}
-              <code>sweepDeleted</code> and <code>sweepReported</code>, for your
-              resources only.
+              <code>deleteStuck</code>, <code>sweepDeleted</code> and{" "}
+              <code>sweepReported</code>, for your resources only.
             </p>
           }
           code={regionsNamed("on-event")}
@@ -322,9 +323,11 @@ export function App() {
               a choice per run.
             </li>
             <li>
-              <strong>Failover on Vultr, Linode and DigitalOcean</strong>: their
-              out-of-stock matchers are not yet tested against the live
-              providers.
+              <strong>Failover off Hetzner</strong>: the simulated provider
+              speaks Hetzner only. Vultr, Linode and DigitalOcean fail over on
+              capacity refusals, which were recorded live, but not on quota
+              refusals. The move to a region&apos;s next candidate has only been
+              unit-tested, on every provider.
             </li>
           </ul>
           <p>
