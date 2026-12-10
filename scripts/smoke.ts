@@ -61,21 +61,41 @@ async function main() {
   });
   if (signedUp.status !== "complete") throw new Error("sign-up failed");
   client.setAuth(signedUp.tokens.accessToken);
+  // Access tokens are short-lived: refresh the session every minute, as the
+  // page's Convex Auth client does on its own.
+  let refreshToken = signedUp.tokens.refreshToken;
+  let refreshedAt = Date.now();
+  const fresh = async () => {
+    if (Date.now() - refreshedAt < 60_000) return;
+    const r = await client.mutation(api.auth.refreshSession, { refreshToken });
+    if (r.kind !== "rotated") throw new Error(`refresh: ${r.kind}`);
+    client.setAuth(r.tokens.accessToken);
+    refreshToken = r.tokens.refreshToken;
+    refreshedAt = Date.now();
+  };
+  const q: typeof client.query = async (ref, ...args) => {
+    await fresh();
+    return await client.query(ref, ...args);
+  };
+  const m: typeof client.mutation = async (ref, ...args) => {
+    await fresh();
+    return await client.mutation(ref, ...args);
+  };
   check(
     "sign-up gives a signed-in person",
-    (await client.query(api.users.me, {}))?.id === signedUp.tokens.userId,
+    (await q(api.users.me, {}))?.id === signedUp.tokens.userId,
   );
 
   const chain = async (id: string) =>
-    (await client.query(api.servers.mine, {})).find((c) => c.id === id);
+    (await q(api.servers.mine, {})).find((c) => c.id === id);
   const latest = async (id: string) => (await chain(id))?.attempts.at(-1);
 
   // 1. Failover, then the booted signal.
-  await client.mutation(api.switches.set, {
+  await m(api.switches.set, {
     outOfStock: ["fsn1"],
     loseNext: false,
   });
-  const first = await client.mutation(api.servers.create, {
+  const first = await m(api.servers.create, {
     expiry: 5,
     callsHome: true,
   });
@@ -106,7 +126,7 @@ async function main() {
     booted?.costAtCreation?.source === "catalog",
     booted?.costAtCreation,
   );
-  const view = await client.query(api.providerView.mine, {});
+  const view = await q(api.providerView.mine, {});
   const onProvider = view.find(
     (r) => r.providerId === Number(booted?.providerId),
   );
@@ -118,8 +138,8 @@ async function main() {
   );
 
   // 2. A lost answer, reconciled by tick; never calls home, so bootMissed.
-  await client.mutation(api.switches.set, { outOfStock: [], loseNext: true });
-  const lost = await client.mutation(api.servers.create, {
+  await m(api.switches.set, { outOfStock: [], loseNext: true });
+  const lost = await m(api.servers.create, {
     expiry: 5,
     callsHome: false,
   });
@@ -143,7 +163,7 @@ async function main() {
     found?.status === "created",
     found?.status,
   );
-  const named = (await client.query(api.providerView.mine, {})).filter((r) =>
+  const named = (await q(api.providerView.mine, {})).filter((r) =>
     r.name === found?.name ? true : r.name.startsWith(`${found?.name}-`),
   );
   check(
@@ -152,7 +172,7 @@ async function main() {
     named.map((r) => r.name),
   );
   const missed = await until(
-    () => client.query(api.activity.mine, {}),
+    () => q(api.activity.mine, {}),
     (a) => a.some((e) => e.type === "bootMissed" && e.resource === lost),
     200_000,
   );
@@ -160,19 +180,18 @@ async function main() {
     "a server that never calls home raises bootMissed",
     missed.some((e) => e.type === "bootMissed" && e.resource === lost),
   );
-  for (const id of [first, lost])
-    await client.mutation(api.servers.remove, { id });
+  for (const id of [first, lost]) await m(api.servers.remove, { id });
 
   // 3. Keep the IP, lose the server.
-  const ip = await client.mutation(api.ips.create, {});
+  const ip = await m(api.ips.create, {});
   const ipRow = async () =>
-    (await client.query(api.ips.mine, {})).find((r) => r.id === ip);
+    (await q(api.ips.mine, {})).find((r) => r.id === ip);
   check(
     "a reserved IP is created",
     (await until(ipRow, (r) => r?.status === "created", 60_000))?.status ===
       "created",
   );
-  const withIp = await client.mutation(api.servers.create, {
+  const withIp = await m(api.servers.create, {
     expiry: 5,
     callsHome: false,
     reservedIp: ip,
@@ -192,7 +211,7 @@ async function main() {
     pinned?.ip !== undefined && pinned?.ip === (await ipRow())?.ip,
     [pinned?.ip, (await ipRow())?.ip],
   );
-  await client.mutation(api.servers.remove, { id: withIp });
+  await m(api.servers.remove, { id: withIp });
   const gone = await until(
     () => latest(withIp),
     (r) => r?.status === "deleted",
@@ -200,7 +219,7 @@ async function main() {
   );
   check("the server is deleted", gone?.status === "deleted", gone?.status);
   check("the IP stays live", (await ipRow())?.status === "created");
-  const again = await client.mutation(api.servers.create, {
+  const again = await m(api.servers.create, {
     expiry: 5,
     callsHome: false,
     reservedIp: ip,
@@ -215,13 +234,13 @@ async function main() {
     second?.status === "created" && second?.ip === (await ipRow())?.ip,
     second,
   );
-  await client.mutation(api.servers.remove, { id: again });
+  await m(api.servers.remove, { id: again });
   await until(
     () => latest(again),
     (r) => r?.status === "deleted",
     60_000,
   );
-  await client.mutation(api.ips.remove, { id: ip });
+  await m(api.ips.remove, { id: ip });
   check(
     "the IP is deleted",
     (await until(ipRow, (r) => r?.status === "deleted", 90_000))?.status ===
@@ -229,18 +248,18 @@ async function main() {
   );
 
   // 4. The sweep deletes only its own leak.
-  const leak = await client.mutation(api.plant.leak, {});
-  const foreign = await client.mutation(api.plant.foreign, {});
-  const unlabelled = await client.mutation(api.plant.unlabelled, {});
+  const leak = await m(api.plant.leak, {});
+  const foreign = await m(api.plant.foreign, {});
+  const unlabelled = await m(api.plant.unlabelled, {});
   const decided = await until(
     async () => {
       try {
-        await client.mutation(api.sweep.now, {});
+        await m(api.sweep.now, {});
       } catch {
         // Another sweep ran moments ago; the cron sweeps every 2 minutes too.
       }
       await sleep(5000);
-      return await client.query(api.sweep.findings, {});
+      return await q(api.sweep.findings, {});
     },
     (f) => f.some((x) => x.providerId === leak && x.action === "deleted"),
     330_000,
@@ -261,7 +280,7 @@ async function main() {
     of(unlabelled)?.action === "reported",
     of(unlabelled),
   );
-  const left = (await client.query(api.providerView.mine, {})).map((r) =>
+  const left = (await q(api.providerView.mine, {})).map((r) =>
     String(r.providerId),
   );
   check(
@@ -271,11 +290,11 @@ async function main() {
   );
 
   // 5. Adopt what is there.
-  const existing = await client.mutation(api.plant.existing, {});
-  await client.mutation(api.adopt.existing, { providerId: existing });
+  const existing = await m(api.plant.existing, {});
+  await m(api.adopt.existing, { providerId: existing });
   const adopted = await until(
     async () =>
-      (await client.query(api.servers.mine, {}))
+      (await q(api.servers.mine, {}))
         .flatMap((c) => c.attempts)
         .find((a) => a.providerId === existing),
     (r) => r !== undefined,
@@ -288,7 +307,7 @@ async function main() {
   );
   const labelled = await until(
     async () =>
-      (await client.query(api.providerView.mine, {})).find(
+      (await q(api.providerView.mine, {})).find(
         (r) => String(r.providerId) === existing,
       ),
     (r) => r?.labels["convex-fleet/token"] !== undefined,
@@ -301,7 +320,7 @@ async function main() {
   );
   let refused = "";
   try {
-    await client.mutation(api.servers.remove, { id: adopted?.id as string });
+    await m(api.servers.remove, { id: adopted?.id as string });
   } catch (e) {
     refused = codeOf(e);
   }
@@ -310,11 +329,11 @@ async function main() {
     refused === "PROTECTED",
     refused,
   );
-  await client.mutation(api.adopt.unprotect, { id: adopted?.id as string });
-  await client.mutation(api.servers.remove, { id: adopted?.id as string });
+  await m(api.adopt.unprotect, { id: adopted?.id as string });
+  await m(api.servers.remove, { id: adopted?.id as string });
   const adoptedGone = await until(
     async () =>
-      (await client.query(api.servers.mine, {}))
+      (await q(api.servers.mine, {}))
         .flatMap((c) => c.attempts)
         .find((a) => a.id === adopted?.id),
     (r) => r?.status === "deleted",
@@ -327,7 +346,7 @@ async function main() {
   );
 
   // 6. The catalog, read-only.
-  const providers = await client.query(api.catalogView.providers, {});
+  const providers = await q(api.catalogView.providers, {});
   const linode = providers.find((p) => p.provider === "linode");
   check(
     "the catalog lists Linode's types, with no token",
