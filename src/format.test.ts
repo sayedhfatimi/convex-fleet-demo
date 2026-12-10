@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { memory, money, remaining } from "./format";
+import { costLine, memory, money, remaining } from "./format";
 
 describe("money", () => {
   test("a decimal string reads in its currency", () => {
@@ -18,6 +18,25 @@ describe("money", () => {
 
   test("an unknown currency code still shows the amount and the code", () => {
     expect(money("1.5", "NOTACODE", 2)).toBe("1.50 NOTACODE");
+  });
+});
+
+describe("costLine", () => {
+  test("a priced cost reads per hour and per month", () => {
+    const line = costLine({
+      hourly: "0.0104",
+      monthly: "6.4900",
+      currency: "EUR",
+      source: "catalog",
+    });
+    expect(line).toMatch(/0\.0104.* an hour, .*6\.49.* a month/);
+  });
+
+  test("no cost, an unknown one, or one without a currency is unknown", () => {
+    expect(costLine(undefined)).toBeNull();
+    expect(costLine({ source: "unknown" })).toBeNull();
+    expect(costLine({ hourly: "0.01", source: "app" })).toBeNull();
+    expect(costLine({ currency: "EUR", source: "catalog" })).toBeNull();
   });
 });
 

@@ -69,7 +69,7 @@ In a second terminal start the page with `bun run dev`. The Hetzner, DigitalOcea
 
 ## The component
 
-Until the convex-fleet release that carries retention is on npm, the component is vendored from its development branch: `vendor/sayedhfatimi-convex-fleet-0.0.0-bedead9.tgz`, packed from `feat/fleet-core` at `bedead9` (its commit records the SHA-256). To switch to the release, set `"@sayedhfatimi/convex-fleet": "^0.1.<n>"` in `package.json`, delete `vendor/`, run `bun install`, and set `retention` in `convex/fleet.ts`.
+The demo uses [`@sayedhfatimi/convex-fleet`](https://www.npmjs.com/package/@sayedhfatimi/convex-fleet) `^0.1.1` from npm.
 
 ## Deploy
 
