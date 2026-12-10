@@ -68,6 +68,10 @@ export const fleet = new Fleet(components.fleet, {
   sweep: { grace: "1m" },
   bootDeadline: "2m",
   bootUrlBase: `${SITE}/fleet/booted`,
+  // TODO(C2): `retention: { rows: "1h", sweep: "1h" }` once the convex-fleet
+  // release that carries retention is installed. The demo is not merged
+  // (made public) before then: without it the register keeps every
+  // finished row and sweep record.
 });
 // #endregion
 
