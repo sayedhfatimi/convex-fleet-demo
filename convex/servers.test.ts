@@ -176,6 +176,9 @@ describe("servers", () => {
 
   test("the 31st create of a person's day is refused", async () => {
     vi.useFakeTimers();
+    // Mid-day UTC: the daily window resets at 00:00 UTC, which a run near
+    // midnight would otherwise cross while the test counts up.
+    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
     const { t } = setup();
     const { id: person, as } = await signUp(t);
     await t.run((ctx) =>

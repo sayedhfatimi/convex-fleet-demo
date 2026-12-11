@@ -192,6 +192,9 @@ describe("planting", () => {
 
   test("the 21st plant of a person's day is refused and writes nothing", async () => {
     vi.useFakeTimers();
+    // Mid-day UTC: the daily window resets at 00:00 UTC, which a run near
+    // midnight would otherwise cross while the test counts up.
+    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
     const { t } = setup();
     const { as } = await signUp(t);
     for (let i = 0; i < 20; i++) {
