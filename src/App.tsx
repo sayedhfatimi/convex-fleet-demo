@@ -87,10 +87,10 @@ export function App() {
           />
         </h1>
         <p className="lede">
-          Servers for Convex on Hetzner, AWS, Vultr, Linode and DigitalOcean,
-          with a register of every one and a sweep for the ones that leak. This
-          page creates them on a simulated Hetzner, so nothing here costs
-          anything.
+          Servers for Convex on Hetzner, AWS, Vultr, Linode, DigitalOcean and
+          Google Compute Engine, with a register of every one and a sweep for
+          the ones that leak. This page creates them on a simulated Hetzner, so
+          nothing here costs anything.
         </p>
         <p>Everything below is live, beside the code that drives it.</p>
         <nav>
@@ -304,10 +304,11 @@ export function App() {
             </li>
             <li>
               <strong>
-                The AWS, Vultr, Linode and DigitalOcean create paths
+                The AWS, Vultr, Linode, DigitalOcean and Google Compute Engine
+                create paths
               </strong>
-              : the simulated provider speaks Hetzner only. Their catalogs above
-              are real.
+              : the simulated provider speaks Hetzner only. The catalogs above
+              are real; this demo syncs no Google catalog.
             </li>
             <li>
               <strong>Images and snapshots</strong>: no panel makes one.
@@ -326,8 +327,9 @@ export function App() {
               <strong>Failover off Hetzner</strong>: the simulated provider
               speaks Hetzner only. Vultr, Linode and DigitalOcean fail over on
               capacity refusals, which were recorded live, but not on quota
-              refusals. The move to a region&apos;s next candidate has only been
-              unit-tested, on every provider.
+              refusals; Google Compute Engine fails over on both. The move to a
+              region&apos;s next candidate has only been unit-tested, on every
+              provider.
             </li>
           </ul>
           <p>

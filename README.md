@@ -1,6 +1,6 @@
 # convex-fleet demo
 
-A live demo of [`@sayedhfatimi/convex-fleet`](https://www.npmjs.com/package/@sayedhfatimi/convex-fleet), a Convex component that creates and records cloud servers, reserved IPs, firewalls, SSH keys and images on Hetzner, AWS, Vultr, Linode and DigitalOcean, keeps a register of everything it creates, sweeps leaks by fleet id, keeps a live catalog of types and prices, fails over across declared regions and reports when a server has booted.
+A live demo of [`@sayedhfatimi/convex-fleet`](https://www.npmjs.com/package/@sayedhfatimi/convex-fleet), a Convex component that creates and records cloud servers, reserved IPs, firewalls, SSH keys and images on Hetzner, AWS, Vultr, Linode, DigitalOcean and Google Compute Engine, keeps a register of everything it creates, sweeps leaks by fleet id, keeps a live catalog of types and prices, fails over across declared regions and reports when a server has booted.
 
 Try it at [demo.convex-fleet.dev](https://demo.convex-fleet.dev). The component's docs are at [convex-fleet.dev](https://convex-fleet.dev), and its source is on [GitHub](https://github.com/sayedhfatimi/convex-fleet).
 
@@ -20,12 +20,12 @@ One signed-in visitor works with their own servers. Every panel sits beside an e
 - **Adopt what is there.** Plant an "existing" server and adopt it: its row is `adopted` and `protected`, its labels are set in place, the sweep never deletes it, and Delete answers `PROTECTED` until it is unprotected.
 - **Activity.** A live list of the visitor's `onEvent` events: status changes, `booted`, `bootMissed`, `attachFailed`, `deleteRefused`, `deleteStuck`, `sweepDeleted`, `sweepReported`.
 
-The page also lists what this demo can't show (real servers, the AWS, Vultr, Linode and DigitalOcean create paths, images and snapshots, tenants beyond "you", usage over time, dry-run sweeps) and why, with links to the docs.
+The page also lists what this demo can't show (real servers, the AWS, Vultr, Linode, DigitalOcean and Google Compute Engine create paths, images and snapshots, tenants beyond "you", usage over time, dry-run sweeps) and why, with links to the docs.
 
 ## Why nothing here can cost money
 
 - **The visitors' fleet has only simulated accounts.** A `simulated: true` account never calls the app's `credentials` handle: every call gets a fixed placeholder credential and goes to the account's `endpoint`, here `${CONVEX_SITE_URL}/fake/<FAKE_PROVIDER_KEY>/<account>/v1`. The demo's handle for that fleet throws, so a call would show as a `CREDENTIALS` failure, never as a credential sent.
-- **The real accounts are in a second `Fleet`, `catalogFleet`, used only by the hourly catalog cron.** Its credentials handle answers only the `catalog` and `quota` purposes, and only under this deployment's fleet id. Hetzner gets a Read token from an empty project, DigitalOcean a token scoped to `regions:read`, `sizes:read` and `account:read`, AWS an IAM user allowed only the seven Describe, Pricing and Service Quotas reads the catalog needs. Vultr and Linode answer their catalog with no token, so the demo holds no key for them. No public function calls `catalogFleet` except to read the synced catalog tables, and a test scans the source for any other call.
+- **The real accounts are in a second `Fleet`, `catalogFleet`, used only by the hourly catalog cron.** Its credentials handle answers only the `catalog` and `quota` purposes, and only under this deployment's fleet id; any other purpose throws, so the component refuses it with `CREDENTIALS`. Hetzner gets a Read token from an empty project, DigitalOcean a token scoped to `regions:read`, `sizes:read` and `account:read`, AWS an IAM user allowed only the seven Describe, Pricing and Service Quotas reads the catalog needs. Vultr and Linode answer their catalog with no token, so the demo holds no key for them. No public function calls `catalogFleet` except to read the synced catalog tables, and a test scans the source for any other call.
 - **Every public function takes the person from the sign-in**, never from its arguments; a test scans every public function's arguments for tenant, account, endpoint, expiry, protection and fleet-id fields.
 
 ## Sign-in
@@ -69,7 +69,7 @@ In a second terminal start the page with `bun run dev`. The Hetzner, DigitalOcea
 
 ## The component
 
-The demo uses [`@sayedhfatimi/convex-fleet`](https://www.npmjs.com/package/@sayedhfatimi/convex-fleet) `^0.1.1` from npm.
+The demo uses [`@sayedhfatimi/convex-fleet`](https://www.npmjs.com/package/@sayedhfatimi/convex-fleet) `^0.4.0` from npm.
 
 ## Deploy
 
