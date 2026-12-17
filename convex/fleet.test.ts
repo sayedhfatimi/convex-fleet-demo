@@ -88,15 +88,23 @@ describe("the catalog fleet's credentials", () => {
     await expect(ask(t, "catalog")).rejects.toThrow(/FLEET_ID/);
   });
 
-  test("refuse another fleet id", async () => {
+  test("refuse another fleet id with null, for every purpose", async () => {
     const { t } = setup();
-    expect(
-      await t.query(internal.catalog.credentials, {
-        account: "vultr",
-        purpose: "catalog",
-        fleetId: "prod",
-      }),
-    ).toBeNull();
+    vi.stubEnv("HETZNER_CATALOG_TOKEN", "read-only-test-token");
+    // The fleet-id check runs before the purpose check: another fleet's
+    // jobs get `null`, never a throw, whatever the purpose.
+    for (const account of ["vultr", "hetzner"]) {
+      for (const purpose of ["catalog", "create"]) {
+        expect(
+          await t.query(internal.catalog.credentials, {
+            account,
+            purpose: purpose as "catalog",
+            fleetId: "prod",
+          }),
+          `${account} ${purpose}`,
+        ).toBeNull();
+      }
+    }
   });
 
   test("catalog sync stores Vultr and Linode with no token", async () => {
