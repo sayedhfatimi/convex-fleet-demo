@@ -73,11 +73,15 @@ The demo uses [`@sayedhfatimi/convex-fleet`](https://www.npmjs.com/package/@saye
 
 ## Deploy
 
-The site is a static Vite build on Vercel, and Convex deploys with it: `vercel.json` sets the build command to `bunx convex deploy --cmd 'bun run build' --cmd-url-env-var-name VITE_CONVEX_URL`. The Vercel project has `CONVEX_DEPLOY_KEY` (Production) set. The production deployment needs `FLEET_ID`, `FAKE_PROVIDER_KEY` and the catalog variables set **before** the first build, which deploys the crons at once.
+The site is a static Vite build served by a Cloudflare Worker (`convex-fleet-demo`, assets only: `wrangler.jsonc`), and Convex deploys with it. `.github/workflows/deploy.yml` runs `bunx convex deploy --cmd 'bun run build' --cmd-url-env-var-name VITE_CONVEX_URL`, so each deploy ships the backend first and builds the page against it, then `bunx wrangler deploy` uploads `dist/`. The production deployment needs `FLEET_ID`, `FAKE_PROVIDER_KEY` and the catalog variables set **before** the first deploy, which deploys the crons at once.
 
 **Merging to `main` deploys to production at once**, public from that build.
 
-`vercel.json` also sets the security headers: `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and a Content Security Policy whose `connect-src` allows only the page itself and `*.convex.cloud`. The simulated Hetzner and the booted URL are server-side (`*.convex.site`), never called by the page.
+- **Trigger:** a push to `main` deploys only when the repository variable `AUTO_DEPLOY` is `true`; otherwise the run deploys nothing and says so in a warning. Running the workflow by hand from `main` always deploys.
+- **Secrets:** `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dashboard) and `CLOUDFLARE_API_TOKEN` are secrets of the GitHub environment `cloudflare-production`, which admits only `main`. `CLOUDFLARE_ACCOUNT_ID` is a repository variable.
+- **Preview:** `.github/workflows/preview.yml` (run by hand from `main`) builds against the production Convex URL (the repository variable `CONVEX_URL`) and uploads a version to `https://preview-convex-fleet-demo.sayedhfatimi.workers.dev/` without touching the live demo. It talks to production Convex, so sign-ups there are real.
+
+`public/_headers` sets the security headers, and the build copies it into `dist/` (`src/headers.test.ts` checks them): `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, and a Content Security Policy whose `connect-src` allows only the page itself and `*.convex.cloud`. The simulated Hetzner and the booted URL are server-side (`*.convex.site`), never called by the page.
 
 ## Licence
 
