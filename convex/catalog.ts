@@ -45,7 +45,7 @@ const accounts: AccountDecl[] = [
 export const catalogFleet = new Fleet(components.fleet, {
   fleetId: process.env.FLEET_ID ?? "",
   accounts,
-  // Catalog, and quota, purposes only: anything else gets `null`, so the
+  // Catalog, and quota, purposes only: anything else throws, so the
   // component refuses with CREDENTIALS.
   credentials: { query: internal.catalog.credentials },
   bootUrlBase: `${SITE}/fleet/booted`,
@@ -54,7 +54,7 @@ export const catalogFleet = new Fleet(components.fleet, {
 
 /**
  * The only purposes the catalog sync asks for (read on the component at
- * 0.1.1: `catalog` for locations, types, prices and base images,
+ * 0.4.0: `catalog` for locations, types, prices and base images,
  * `quota` for limits).
  */
 export const CATALOG_PURPOSES: ReadonlySet<CredentialPurpose> = new Set([
@@ -78,6 +78,12 @@ const fromEnv = envCredentials(
 const PUBLIC = new Set(["vultr", "linode"]);
 
 // #region catalog-credentials
+/**
+ * `null` means an account has no credentials on this deployment (it is
+ * skipped quietly), so it is answered for every purpose or for none: a
+ * purpose other than the catalog's throws, and the component refuses it
+ * with CREDENTIALS. An unset `FLEET_ID` throws; another one gets `null`.
+ */
 export const credentials = internalQuery({
   args: credentialsArgs,
   returns: v.union(
@@ -87,14 +93,29 @@ export const credentials = internalQuery({
       secretAccessKey: v.string(),
       sessionToken: v.optional(v.string()),
     }),
+    // GCP's two shapes: `envCredentials` can return them, though this
+    // demo maps no GCP account.
+    v.object({
+      serviceAccountKey: v.string(),
+      projectId: v.optional(v.string()),
+    }),
+    v.object({ accessToken: v.string(), projectId: v.string() }),
     v.null(),
   ),
   handler: async (ctx, args) => {
-    if (!CATALOG_PURPOSES.has(args.purpose)) return null;
     const own = process.env.FLEET_ID;
-    if (!own || args.fleetId !== own) return null;
-    if (PUBLIC.has(args.account)) return { token: "public" };
-    return await fromEnv(ctx, args);
+    if (!own) throw new Error("FLEET_ID is not set");
+    if (args.fleetId !== own) return null;
+    const found = PUBLIC.has(args.account)
+      ? { token: "public" }
+      : await fromEnv(ctx, args);
+    if (found === null) return null;
+    if (!CATALOG_PURPOSES.has(args.purpose)) {
+      throw new Error(
+        `the catalog fleet serves only the catalog and quota purposes, not ${args.purpose}`,
+      );
+    }
+    return found;
   },
 });
 // #endregion
