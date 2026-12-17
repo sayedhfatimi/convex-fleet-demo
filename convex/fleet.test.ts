@@ -6,7 +6,7 @@ import {
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { parseBootLine } from "./bootLine";
-import { catalogFleet } from "./catalog";
+import { catalogAccounts, catalogFleet } from "./catalog";
 import { REGION, TYPE } from "./constants";
 import { fleet } from "./fleet";
 import { tagOf } from "./guard";
@@ -80,6 +80,38 @@ describe("the catalog fleet's credentials", () => {
     await expect(ask(t, "catalog", "aws")).rejects.toThrow(
       /AWS_CATALOG_SECRET_ACCESS_KEY/,
     );
+  });
+
+  test("a half-set AWS pair is declared, and its catalog call throws naming the unset variable", async () => {
+    const { t } = setup();
+    vi.stubEnv("AWS_CATALOG_ACCESS_KEY_ID", "AKIATEST");
+    vi.stubEnv("AWS_CATALOG_SECRET_ACCESS_KEY", "");
+    // Declared, so the hourly sync asks for it and fails loudly with
+    // CREDENTIALS, instead of AWS dropping out of the catalog unseen.
+    expect(catalogAccounts().map((a) => a.id)).toContain("aws");
+    await expect(ask(t, "catalog", "aws")).rejects.toThrow(
+      /AWS_CATALOG_SECRET_ACCESS_KEY/,
+    );
+    vi.stubEnv("AWS_CATALOG_ACCESS_KEY_ID", "");
+    vi.stubEnv("AWS_CATALOG_SECRET_ACCESS_KEY", "secret");
+    expect(catalogAccounts().map((a) => a.id)).toContain("aws");
+    await expect(ask(t, "catalog", "aws")).rejects.toThrow(
+      /AWS_CATALOG_ACCESS_KEY_ID/,
+    );
+  });
+
+  test("an account with none of its variables set is not declared", () => {
+    vi.stubEnv("HETZNER_CATALOG_TOKEN", "");
+    vi.stubEnv("DO_CATALOG_TOKEN", "");
+    vi.stubEnv("AWS_CATALOG_ACCESS_KEY_ID", "");
+    vi.stubEnv("AWS_CATALOG_SECRET_ACCESS_KEY", "");
+    expect(catalogAccounts().map((a) => a.id)).toEqual(["vultr", "linode"]);
+    vi.stubEnv("HETZNER_CATALOG_TOKEN", "read-only-test-token");
+    expect(catalogAccounts().map((a) => a.id)).toEqual([
+      "hetzner",
+      "vultr",
+      "linode",
+    ]);
   });
 
   test("throw when the deployment's FLEET_ID is unset", async () => {

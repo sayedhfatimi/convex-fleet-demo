@@ -2,6 +2,7 @@ import {
   type AccountDecl,
   type CredentialPurpose,
   credentialsArgs,
+  type EnvCredentialsMap,
   envCredentials,
   Fleet,
 } from "@sayedhfatimi/convex-fleet";
@@ -16,9 +17,25 @@ const set = (name: string) => (process.env[name] ?? "") !== "";
 /**
  * The real accounts, used only by the hourly catalog sync, with read-only
  * tokens (Hetzner, DigitalOcean, AWS) or none (Vultr and Linode answer
- * their catalog with no token). An account whose variables aren't set is
- * left out, so the demo runs locally with no secret at all.
+ * their catalog with no token). An account with none of its variables
+ * set is left out, so the demo runs locally with no secret at all. One with
+ * only some set is declared, so its catalog sync fails loudly
+ * (CREDENTIALS; the handle's error names the unset variables) instead of
+ * the account dropping out of the catalog unseen.
  */
+const VARIABLES = {
+  hetzner: { token: "HETZNER_CATALOG_TOKEN" },
+  digitalocean: { token: "DO_CATALOG_TOKEN" },
+  aws: {
+    accessKeyId: "AWS_CATALOG_ACCESS_KEY_ID",
+    secretAccessKey: "AWS_CATALOG_SECRET_ACCESS_KEY",
+  },
+} satisfies EnvCredentialsMap;
+
+/** Whether any of the account's variables is set. */
+const anySet = (account: keyof typeof VARIABLES) =>
+  Object.values(VARIABLES[account]).some(set);
+
 const AWS: AccountDecl = {
   id: "aws",
   provider: "aws",
@@ -28,19 +45,18 @@ const AWS: AccountDecl = {
   },
 };
 
-const accounts: AccountDecl[] = [
-  ...(set("HETZNER_CATALOG_TOKEN")
+export const catalogAccounts = (): AccountDecl[] => [
+  ...(anySet("hetzner")
     ? [{ id: "hetzner", provider: "hetzner" } satisfies AccountDecl]
     : []),
   { id: "vultr", provider: "vultr" },
   { id: "linode", provider: "linode" },
-  ...(set("DO_CATALOG_TOKEN")
+  ...(anySet("digitalocean")
     ? [{ id: "digitalocean", provider: "digitalocean" } satisfies AccountDecl]
     : []),
-  ...(set("AWS_CATALOG_ACCESS_KEY_ID") && set("AWS_CATALOG_SECRET_ACCESS_KEY")
-    ? [AWS]
-    : []),
+  ...(anySet("aws") ? [AWS] : []),
 ];
+const accounts = catalogAccounts();
 
 export const catalogFleet = new Fleet(components.fleet, {
   fleetId: process.env.FLEET_ID ?? "",
@@ -62,17 +78,7 @@ export const CATALOG_PURPOSES: ReadonlySet<CredentialPurpose> = new Set([
   "quota",
 ]);
 
-const fromEnv = envCredentials(
-  {
-    hetzner: { token: "HETZNER_CATALOG_TOKEN" },
-    digitalocean: { token: "DO_CATALOG_TOKEN" },
-    aws: {
-      accessKeyId: "AWS_CATALOG_ACCESS_KEY_ID",
-      secretAccessKey: "AWS_CATALOG_SECRET_ACCESS_KEY",
-    },
-  },
-  { fleetId: "FLEET_ID" },
-);
+const fromEnv = envCredentials(VARIABLES, { fleetId: "FLEET_ID" });
 
 /** The two public catalogs need no token: a placeholder goes with each call. */
 const PUBLIC = new Set(["vultr", "linode"]);
