@@ -1,7 +1,7 @@
 import type { CatalogTypeInfo } from "@sayedhfatimi/convex-fleet";
 import { v } from "convex/values";
 import { type QueryCtx, query } from "./_generated/server";
-import { catalogFleet } from "./catalog";
+import { catalogConfigured, catalogFleet } from "./catalog";
 
 const vProvider = v.union(
   v.literal("hetzner"),
@@ -19,10 +19,6 @@ const PROVIDERS = [
   "linode",
   "digitalocean",
 ] as const;
-
-/** Whether the catalog fleet declares the account (any of its variables is set). */
-const configured = (provider: string) =>
-  catalogFleet.options.accounts.some((a) => a.id === provider);
 
 const latest = (rows: { syncedAt: number }[]) =>
   rows.reduce<number | null>((m, r) => Math.max(m ?? 0, r.syncedAt), null);
@@ -50,7 +46,8 @@ export const providers = query({
       const view = await catalogFleet.catalog(ctx, { account: provider });
       out.push({
         provider,
-        configured: configured(provider),
+        // Every one of its variables set (a half-set account is not).
+        configured: catalogConfigured(provider),
         types: view.types.length,
         locations: view.locations.length,
         syncedAt: latest([...view.types, ...view.locations]),

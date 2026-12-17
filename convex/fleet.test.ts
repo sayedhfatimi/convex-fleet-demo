@@ -170,6 +170,28 @@ describe("the catalog fleet's credentials", () => {
   });
 });
 
+describe("the catalog view", () => {
+  const awsOf = async (t: Demo) =>
+    (await t.query(api.catalogView.providers, {})).find(
+      (p) => p.provider === "aws",
+    );
+
+  test("a half-set AWS pair is shown as not configured; both set, configured", async () => {
+    const { t } = setup();
+    vi.stubEnv("AWS_CATALOG_ACCESS_KEY_ID", "AKIATEST");
+    vi.stubEnv("AWS_CATALOG_SECRET_ACCESS_KEY", "");
+    // Declared, so its sync fails loudly in the logs, but the page says
+    // it isn't configured rather than "not synced yet" forever.
+    expect(catalogAccounts().map((a) => a.id)).toContain("aws");
+    expect(await awsOf(t)).toMatchObject({ configured: false });
+    vi.stubEnv("AWS_CATALOG_SECRET_ACCESS_KEY", "secret");
+    expect(await awsOf(t)).toMatchObject({ configured: true });
+    vi.stubEnv("AWS_CATALOG_ACCESS_KEY_ID", "");
+    vi.stubEnv("AWS_CATALOG_SECRET_ACCESS_KEY", "");
+    expect(await awsOf(t)).toMatchObject({ configured: false });
+  });
+});
+
 describe("the simulated fleet", () => {
   test("never calls its credentials handle", async () => {
     vi.useFakeTimers();
