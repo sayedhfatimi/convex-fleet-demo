@@ -14,6 +14,7 @@ import { type Demo, drain, settle, setup, signUp } from "./test.setup";
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 const SITE = "https://demo.test";
@@ -30,31 +31,61 @@ async function createFor(t: Demo, person: string, callsHome = true) {
 }
 
 describe("the catalog fleet's credentials", () => {
-  test("refuse create, delete, list, read and power; give catalog and quota", async () => {
+  const ask = (t: Demo, purpose: string, account = "vultr") =>
+    t.query(internal.catalog.credentials, {
+      account,
+      purpose: purpose as "catalog",
+      fleetId: "demotest",
+    });
+
+  test("refuse create, delete, list, read and power by throwing; give catalog and quota", async () => {
     const { t } = setup();
-    const ask = (purpose: string, account = "vultr") =>
-      t.query(internal.catalog.credentials, {
-        account,
-        purpose: purpose as "catalog",
-        fleetId: "demotest",
-      });
-    for (const purpose of [
-      "create",
-      "delete",
-      "list",
-      "read",
-      "power",
-      "price",
-    ]) {
-      expect(await ask(purpose)).toBeNull();
+    vi.stubEnv("HETZNER_CATALOG_TOKEN", "read-only-test-token");
+    // A throw, not `null`: since 0.4.0 `null` means the account has no
+    // credentials here (skipped quietly, or `NOT_CONFIGURED`), so a purpose
+    // the account can't serve throws, and the component reports CREDENTIALS.
+    for (const account of ["vultr", "hetzner"]) {
+      for (const purpose of [
+        "create",
+        "delete",
+        "list",
+        "read",
+        "power",
+        "price",
+      ]) {
+        await expect(ask(t, purpose, account), purpose).rejects.toThrow(
+          /catalog and quota/,
+        );
+      }
     }
-    expect(await ask("catalog")).toEqual({ token: "public" });
-    expect(await ask("quota", "linode")).toEqual({ token: "public" });
-    // A real account's variable unset: nothing to give, so it throws by name
-    // (the component reports only CREDENTIALS).
-    await expect(ask("catalog", "hetzner")).rejects.toThrow(
-      /HETZNER_CATALOG_TOKEN/,
+    expect(await ask(t, "catalog")).toEqual({ token: "public" });
+    expect(await ask(t, "quota", "linode")).toEqual({ token: "public" });
+    expect(await ask(t, "catalog", "hetzner")).toEqual({
+      token: "read-only-test-token",
+    });
+  });
+
+  test("an account with no variables set has no credentials, for every purpose", async () => {
+    const { t } = setup();
+    vi.stubEnv("HETZNER_CATALOG_TOKEN", "");
+    for (const purpose of ["catalog", "quota", "create", "delete"]) {
+      expect(await ask(t, purpose, "hetzner"), purpose).toBeNull();
+    }
+  });
+
+  test("an account with only some variables set throws, naming them", async () => {
+    const { t } = setup();
+    vi.stubEnv("AWS_CATALOG_ACCESS_KEY_ID", "AKIATEST");
+    vi.stubEnv("AWS_CATALOG_SECRET_ACCESS_KEY", "");
+    await expect(ask(t, "catalog", "aws")).rejects.toThrow(
+      /AWS_CATALOG_SECRET_ACCESS_KEY/,
     );
+  });
+
+  test("throw when the deployment's FLEET_ID is unset", async () => {
+    const { t } = setup();
+    vi.stubEnv("FLEET_ID", "");
+    await expect(ask(t, "catalog")).rejects.toThrow(/FLEET_ID/);
   });
 
   test("refuse another fleet id", async () => {
