@@ -32,9 +32,13 @@ const VARIABLES = {
   },
 } satisfies EnvCredentialsMap;
 
-/** Whether any of the account's variables is set. */
+/** Whether any of the account's variables is set: it is declared. */
 const anySet = (account: keyof typeof VARIABLES) =>
   Object.values(VARIABLES[account]).some(set);
+
+/** Whether every one of the account's variables is set: it is configured. */
+const allSet = (account: keyof typeof VARIABLES) =>
+  Object.values(VARIABLES[account]).every(set);
 
 const AWS: AccountDecl = {
   id: "aws",
@@ -82,6 +86,16 @@ const fromEnv = envCredentials(VARIABLES, { fleetId: "FLEET_ID" });
 
 /** The two public catalogs need no token: a placeholder goes with each call. */
 const PUBLIC = new Set(["vultr", "linode"]);
+
+/**
+ * Whether the page shows the account as configured: a public catalog, or
+ * every one of its variables set. A half-set account is declared, so its
+ * sync fails loudly in the logs, but it is not configured.
+ */
+export const catalogConfigured = (account: string): boolean =>
+  PUBLIC.has(account) ||
+  (Object.hasOwn(VARIABLES, account) &&
+    allSet(account as keyof typeof VARIABLES));
 
 // #region catalog-credentials
 /**

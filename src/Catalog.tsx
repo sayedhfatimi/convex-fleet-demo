@@ -35,8 +35,8 @@ function Empty({ summary }: { summary: Summary }) {
     return (
       <p className="muted">
         {NAMES[summary.provider as Provider] ?? summary.provider} isn&apos;t
-        configured on this deployment: its read-only token isn&apos;t set, so
-        the catalog sync leaves it out.
+        configured on this deployment: its read-only credentials aren&apos;t all
+        set, so it has no catalog here.
       </p>
     );
   }
