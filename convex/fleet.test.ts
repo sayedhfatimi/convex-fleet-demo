@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import type { CredentialPurpose } from "@sayedhfatimi/convex-fleet";
 import {
   createFakeAdapter,
   registerAdapter,
@@ -30,6 +31,21 @@ async function createFor(t: Demo, person: string, callsHome = true) {
   );
 }
 
+/** Every purpose the component asks for: a missing one fails to compile. */
+const EVERY_PURPOSE = Object.keys({
+  create: true,
+  read: true,
+  delete: true,
+  power: true,
+  list: true,
+  catalog: true,
+  quota: true,
+  price: true,
+} satisfies Record<CredentialPurpose, true>) as CredentialPurpose[];
+const NOT_CATALOG = EVERY_PURPOSE.filter(
+  (p) => p !== "catalog" && p !== "quota",
+);
+
 describe("the catalog fleet's credentials", () => {
   const ask = (t: Demo, purpose: string, account = "vultr") =>
     t.query(internal.catalog.credentials, {
@@ -45,14 +61,7 @@ describe("the catalog fleet's credentials", () => {
     // credentials here (skipped quietly, or `NOT_CONFIGURED`), so a purpose
     // the account can't serve throws, and the component reports CREDENTIALS.
     for (const account of ["vultr", "hetzner"]) {
-      for (const purpose of [
-        "create",
-        "delete",
-        "list",
-        "read",
-        "power",
-        "price",
-      ]) {
+      for (const purpose of NOT_CATALOG) {
         await expect(ask(t, purpose, account), purpose).rejects.toThrow(
           /catalog and quota/,
         );
@@ -68,18 +77,9 @@ describe("the catalog fleet's credentials", () => {
   test("an account with no variables set has no credentials, for every purpose", async () => {
     const { t } = setup();
     vi.stubEnv("HETZNER_CATALOG_TOKEN", "");
-    for (const purpose of ["catalog", "quota", "create", "delete"]) {
+    for (const purpose of EVERY_PURPOSE) {
       expect(await ask(t, purpose, "hetzner"), purpose).toBeNull();
     }
-  });
-
-  test("an account with only some variables set throws, naming them", async () => {
-    const { t } = setup();
-    vi.stubEnv("AWS_CATALOG_ACCESS_KEY_ID", "AKIATEST");
-    vi.stubEnv("AWS_CATALOG_SECRET_ACCESS_KEY", "");
-    await expect(ask(t, "catalog", "aws")).rejects.toThrow(
-      /AWS_CATALOG_SECRET_ACCESS_KEY/,
-    );
   });
 
   test("a half-set AWS pair is declared, and its catalog call throws naming the unset variable", async () => {
@@ -98,6 +98,23 @@ describe("the catalog fleet's credentials", () => {
     await expect(ask(t, "catalog", "aws")).rejects.toThrow(
       /AWS_CATALOG_ACCESS_KEY_ID/,
     );
+  });
+
+  test("a fully set account is declared and given its credentials", async () => {
+    const { t } = setup();
+    vi.stubEnv("AWS_CATALOG_ACCESS_KEY_ID", "AKIATEST");
+    vi.stubEnv("AWS_CATALOG_SECRET_ACCESS_KEY", "secret");
+    vi.stubEnv("DO_CATALOG_TOKEN", "do-read-token");
+    const ids = catalogAccounts().map((a) => a.id);
+    expect(ids).toContain("aws");
+    expect(ids).toContain("digitalocean");
+    expect(await ask(t, "catalog", "aws")).toEqual({
+      accessKeyId: "AKIATEST",
+      secretAccessKey: "secret",
+    });
+    expect(await ask(t, "catalog", "digitalocean")).toEqual({
+      token: "do-read-token",
+    });
   });
 
   test("an account with none of its variables set is not declared", () => {
@@ -126,7 +143,7 @@ describe("the catalog fleet's credentials", () => {
     // The fleet-id check runs before the purpose check: another fleet's
     // jobs get `null`, never a throw, whatever the purpose.
     for (const account of ["vultr", "hetzner"]) {
-      for (const purpose of ["catalog", "create"]) {
+      for (const purpose of EVERY_PURPOSE) {
         expect(
           await t.query(internal.catalog.credentials, {
             account,
