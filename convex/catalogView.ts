@@ -20,7 +20,7 @@ const PROVIDERS = [
   "digitalocean",
 ] as const;
 
-/** Whether the catalog fleet declares the account (its variables are set). */
+/** Whether the catalog fleet declares the account (any of its variables is set). */
 const configured = (provider: string) =>
   catalogFleet.options.accounts.some((a) => a.id === provider);
 
