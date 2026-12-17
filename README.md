@@ -63,7 +63,7 @@ bunx --bun convex env set FLEET_ID demolocal
 bunx --bun convex env set FAKE_PROVIDER_KEY "$(openssl rand -hex 16)"
 ```
 
-In a second terminal start the page with `bun run dev`. The Hetzner, DigitalOcean and AWS catalogs appear once `HETZNER_CATALOG_TOKEN`, `DO_CATALOG_TOKEN`, or `AWS_CATALOG_ACCESS_KEY_ID` and `AWS_CATALOG_SECRET_ACCESS_KEY` are set; until a Hetzner catalog has synced, the simulated Hetzner prices its three types with stand-in figures.
+In a second terminal start the page with `bun run dev`. The Hetzner, DigitalOcean and AWS catalogs appear once `HETZNER_CATALOG_TOKEN`, `DO_CATALOG_TOKEN`, or `AWS_CATALOG_ACCESS_KEY_ID` and `AWS_CATALOG_SECRET_ACCESS_KEY` are set. Set both AWS variables or neither: an account with only some of its variables set is still declared, and its catalog sync fails with `CREDENTIALS` rather than leaving it out unseen. Until a Hetzner catalog has synced, the simulated Hetzner prices its three types with stand-in figures.
 
 `bun run check` runs Biome, the type checks for the app, `convex/` and `scripts/`, and the tests, which use the component's shipped fake provider. With the local backend running, `bun run smoke` signs up and drives the component's real Hetzner adapter against the simulated Hetzner end to end (failover, booted, a lost answer, an IP kept through a delete, the sweep, adoption and the catalog), which the unit tests can't: they can't route the component's outbound calls to the app's own HTTP routes. It takes a few minutes, because it waits on the crons.
 
