@@ -75,7 +75,7 @@ The demo uses [`@sayedhfatimi/convex-fleet`](https://www.npmjs.com/package/@saye
 
 The site is a static Vite build served by a Cloudflare Worker (`convex-fleet-demo`, assets only: `wrangler.jsonc`), and Convex deploys with it. `.github/workflows/deploy.yml` runs `bunx convex deploy --cmd 'bun run build' --cmd-url-env-var-name VITE_CONVEX_URL`, so each deploy ships the backend first and builds the page against it, then `bunx wrangler deploy` uploads `dist/`. The production deployment needs `FLEET_ID`, `FAKE_PROVIDER_KEY` and the catalog variables set **before** the first deploy, which deploys the crons at once.
 
-**Merging to `main` deploys to production at once**, public from that build.
+**Merging to `main` deploys to production at once** (once `AUTO_DEPLOY` is on), public from that build.
 
 - **Trigger:** a push to `main` deploys only when the repository variable `AUTO_DEPLOY` is `true`; otherwise the run deploys nothing and says so in a warning. Running the workflow by hand from `main` always deploys.
 - **Secrets:** `CONVEX_DEPLOY_KEY` (a production deploy key from the Convex dashboard) and `CLOUDFLARE_API_TOKEN` are secrets of the GitHub environment `cloudflare-production`, which admits only `main`. `CLOUDFLARE_ACCOUNT_ID` is a repository variable.
