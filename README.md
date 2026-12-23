@@ -69,7 +69,7 @@ In a second terminal start the page with `bun run dev`. The Hetzner, DigitalOcea
 
 ## The component
 
-The demo uses [`@sayedhfatimi/convex-fleet`](https://www.npmjs.com/package/@sayedhfatimi/convex-fleet) `^0.5.0` from npm.
+The demo uses [`@sayedhfatimi/convex-fleet`](https://www.npmjs.com/package/@sayedhfatimi/convex-fleet) `^0.6.0` from npm.
 
 ## Deploy
 
