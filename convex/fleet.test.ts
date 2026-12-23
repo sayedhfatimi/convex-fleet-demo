@@ -261,6 +261,25 @@ describe("the simulated fleet", () => {
     }
   });
 
+  test("render writes no call-home line when the core gives no booted URL", async () => {
+    // Since 0.5.0 `bootUrlBase` is optional, and without it the core calls
+    // the boot script with `bootedUrl` and `bootToken` both null. The demo
+    // always declares a base, but a script that calls home must still
+    // render without one: there is nothing to call.
+    const { t } = setup();
+    const script = await t.query(internal.bootScript.render, {
+      id: "row",
+      tenant: null,
+      bootedUrl: null,
+      bootToken: null,
+      params: { callsHome: true },
+    });
+    expect(script.startsWith("#cloud-config\n")).toBe(true);
+    expect(parseBootLine(script)).toBeNull();
+    expect(script).not.toContain("curl");
+    expect(script).not.toContain("null");
+  });
+
   test("a sweepDeleted event for a deleted planted server lands in its visitor's activity", async () => {
     const { t } = setup();
     const { id, as } = await signUp(t);

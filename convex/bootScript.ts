@@ -10,6 +10,8 @@ import { bootLine } from "./bootLine";
  * reaches it: only `params.callsHome`, a boolean the demo sets. The line
  * that calls the booted URL is written only when it is true, so a server
  * that "never calls home" has neither the URL nor the token in its script.
+ * Without a `bootUrlBase` the core passes both as null; there is nothing to
+ * call then, so no line either.
  */
 export const render = internalQuery({
   args: bootScriptArgs,
@@ -21,7 +23,7 @@ export const render = internalQuery({
       "runcmd:",
       "  - [sh, -c, 'echo ready > /run/demo-ready']",
     ];
-    if (params.callsHome === true) {
+    if (params.callsHome === true && bootedUrl !== null && bootToken !== null) {
       // Once, when cloud-init reaches this line: the server has booted.
       // The token goes in the body, never in the URL.
       lines.push(bootLine(bootedUrl, bootToken));
